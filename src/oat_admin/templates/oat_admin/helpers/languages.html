@@ -1,0 +1,19 @@
+{% load i18n oat_admin %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_available_languages as LANGUAGES %}
+{% url 'set_language' as set_language_url %}
+{% firstof languages_action set_language_url as action_url %}
+{% if action_url %}
+<ot-dropdown id="language-menu">
+  <button type="button" class="ghost icon small" id="language-trigger" popovertarget="language-items" aria-haspopup="menu" aria-expanded="false" aria-label="{% translate 'Language' %}">{% icon "languages" %}</button>
+  <form method="post" action="{{ action_url }}" popover id="language-items">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div role="menu" aria-labelledby="language-trigger">
+      {% for code, name, flag in languages_list|language_choices:language_flags %}
+      <button type="submit" role="menuitem" name="language" value="{{ code }}" lang="{{ code }}"{% if code == LANGUAGE_CODE %} aria-current="true"{% endif %}>{% if flag %}<span aria-hidden="true">{{ flag }}</span>{% endif %}{{ name }}{% icon "check" "chosen" %}</button>
+      {% endfor %}
+    </div>
+  </form>
+</ot-dropdown>
+{% endif %}

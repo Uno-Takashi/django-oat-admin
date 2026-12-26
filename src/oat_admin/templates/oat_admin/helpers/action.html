@@ -1,0 +1,9 @@
+{% load oat_admin %}
+{% if action.is_menu %}
+<ot-dropdown>
+  <button type="button" form=""{% button_attributes action.variant.button %} id="{{ menu_id }}-{{ number }}-trigger" popovertarget="{{ menu_id }}-{{ number }}" aria-haspopup="menu" aria-expanded="false">{% if action.icon %}{% icon action.icon %}{% endif %}{{ action.title }}{% icon "chevron-down" %}</button>
+  <menu popover id="{{ menu_id }}-{{ number }}" role="menu" aria-labelledby="{{ menu_id }}-{{ number }}-trigger">
+    {% for item in action.items %}{% include "oat_admin/helpers/action_item.html" with action=item role="menuitem" %}{% endfor %}
+  </menu>
+</ot-dropdown>
+{% else %}{% include "oat_admin/helpers/action_item.html" %}{% endif %}

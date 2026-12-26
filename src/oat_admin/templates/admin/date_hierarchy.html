@@ -1,0 +1,16 @@
+{% load i18n oat_admin %}
+{% if show %}
+<nav class="toplinks" aria-label="{% blocktranslate %}Filter by {{ field_name }}{% endblocktranslate %}">
+  {% icon "calendar" %}
+  {% block date-hierarchy-toplinks %}
+  {% block date-hierarchy-back %}
+  {% if back %}<a href="{{ back.link }}" class="button outline small date-back">{% icon "chevron-left" "flips" %}{{ back.title }}</a>{% endif %}
+  {% endblock %}
+  {% block date-hierarchy-choices %}
+  {% for choice in choices %}
+  {% if choice.link %}<a href="{{ choice.link }}" class="button ghost small">{{ choice.title }}</a>{% else %}<strong>{{ choice.title }}</strong>{% endif %}
+  {% endfor %}
+  {% endblock %}
+  {% endblock %}
+</nav>
+{% endif %}

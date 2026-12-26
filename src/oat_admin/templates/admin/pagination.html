@@ -1,0 +1,23 @@
+{% load i18n oat_admin %}
+<nav class="paginator" aria-label="{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}">
+  {% if cl.paginator.is_infinite %}
+  <menu class="buttons">
+    {% if cl.page_num > 1 %}<li><a href="{% page_url cl cl.page_num|add:"-1" %}" rel="prev" class="button outline small">{% icon "chevron-left" "flips" %}{% translate 'Previous page' %}</a></li>{% endif %}
+    {% if cl.result_list|length >= cl.list_per_page %}<li><a href="{% page_url cl cl.page_num|add:"1" %}" rel="next" class="button outline small">{% translate 'Next page' %}{% icon "chevron-right" "flips" %}</a></li>{% endif %}
+  </menu>
+  {% else %}
+  <span class="paginator-count">{{ cl.result_count }} {% if cl.result_count == 1 %}{{ cl.opts.verbose_name }}{% else %}{{ cl.opts.verbose_name_plural }}{% endif %}</span>
+  {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+  {% if pagination_required %}
+  <menu class="buttons">
+    {% if cl.page_num > 1 %}<li><a href="{% page_url cl cl.page_num|add:"-1" %}" rel="prev" class="button outline icon small" aria-label="{% translate 'Previous page' %}">{% icon "chevron-left" "flips" %}</a></li>{% endif %}
+    {% for i in page_range %}
+    {% if i == cl.paginator.ELLIPSIS %}<li aria-hidden="true"><span class="paginator-gap">{{ i }}</span></li>
+    {% elif i == cl.page_num %}<li><a href="" class="button outline small" aria-current="page">{{ i }}</a></li>
+    {% else %}<li><a href="{% page_url cl i %}" class="button outline small">{{ i }}</a></li>{% endif %}
+    {% endfor %}
+    {% if cl.page_num < cl.paginator.num_pages %}<li><a href="{% page_url cl cl.page_num|add:"1" %}" rel="next" class="button outline icon small" aria-label="{% translate 'Next page' %}">{% icon "chevron-right" "flips" %}</a></li>{% endif %}
+  </menu>
+  {% endif %}
+  {% endif %}
+</nav>
