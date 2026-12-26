@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), the versions
 [Semantic Versioning](https://semver.org/). Only a major version changes what the
 [public interface](https://github.com/Uno-Takashi/django-oat-admin/blob/main/specs/001-oat-admin-theme/contracts/public-api.md) promises.
 
+## Unreleased
+
+- With reduced motion, the menu on phones appears at once. In Safari it could take up to a second
+
 ## 1.0.0 (2026-12-26)
 
 The first stable version. The settings, options, template tags and import paths stay as they are until 2.0. Coming from
