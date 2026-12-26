@@ -15,8 +15,6 @@ and stop when anything is unclear. Commands run in the Dev Container.
 Skip this once <https://pypi.org/project/django-oat-admin/> exists. Only the owner of the accounts can do these steps, so list them and
 **ask** whether they are done:
 
-- The repository is public (the README on PyPI loads its pictures from there), and *Settings → Pages → Source* is
-  "GitHub Actions".
 - PyPI has a pending publisher for the project, as "A release" describes. The name is still free.
 - `README.md` no longer says "Not released yet" and installs with `pip install django-oat-admin`. This belongs to the pull request of §2.
 
