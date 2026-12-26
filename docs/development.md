@@ -54,6 +54,13 @@ repository is public, it also publishes it to GitHub Pages when all tests on `ma
 CI fails when the tests reach less than 95 % of the lines and branches. The browser tests do not count. The
 report is part of the artifact `coverage`.
 
+CI also looks for keys and tokens in the whole history with [gitleaks](https://github.com/gitleaks/gitleaks). To check
+before a push, run it outside the container:
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+```
+
 The browser tests include an accessibility check with axe. Every test fails when a page reports an error in the console.
 
 ## Stylesheets, scripts and icons
