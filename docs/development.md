@@ -32,8 +32,8 @@ uv run python scripts/build_preview.py build/preview
 
 Open `build/preview/index.html` in a browser. It has the lists, forms and dialogs of the example project as static pages, in
 twelve languages. The first three objects of each list have pages (`--objects`). Saving, running
-actions, autocomplete and searching in a list need a server. CI keeps the same folder as the artifact `preview`. Once the
-repository is public, it also publishes it to GitHub Pages when all tests on `main` have passed.
+actions, autocomplete and searching in a list need a server. CI keeps the same folder as the artifact `preview`, and
+publishes it to <https://uno-takashi.github.io/django-oat-admin/> once all tests on `main` have passed.
 
 ## Tests
 
@@ -52,7 +52,7 @@ repository is public, it also publishes it to GitHub Pages when all tests on `ma
 | `uv run ruff check . && uv run ruff format --check .` | Style |
 
 CI fails when the tests reach less than 95 % of the lines and branches. The browser tests do not count. The
-report is part of the artifact `coverage`.
+[report of `main`](https://uno-takashi.github.io/django-oat-admin/coverage/) is published with the preview.
 
 CI also looks for keys and tokens in the whole history with [gitleaks](https://github.com/gitleaks/gitleaks). To check
 before a push, run it outside the container:
