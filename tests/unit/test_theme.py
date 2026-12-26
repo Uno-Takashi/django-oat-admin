@@ -1,8 +1,9 @@
 import pytest
 
 from oat_admin.domain._palettes import PALETTES
+from oat_admin.domain.colors import contrast, css_color
 from oat_admin.domain.errors import ThemeError
-from oat_admin.domain.theme import build_theme, contrast, css_color, css_version, render_css
+from oat_admin.domain.theme import build_theme, css_version, render_css
 
 
 @pytest.mark.parametrize(
