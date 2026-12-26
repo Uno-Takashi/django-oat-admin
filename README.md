@@ -1,7 +1,7 @@
 # django-oat-admin
 
 [![CI](https://github.com/Uno-Takashi/django-oat-admin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Uno-Takashi/django-oat-admin/actions/workflows/ci.yml?query=branch%3Amain)
-[![Coverage](https://img.shields.io/endpoint?url=https://uno-takashi.github.io/django-oat-admin/coverage/badge.json)](https://uno-takashi.github.io/django-oat-admin/coverage/)
+[![Coverage](https://img.shields.io/endpoint?url=https://django-oat-admin.u-not.app/coverage/badge.json)](https://django-oat-admin.u-not.app/coverage/)
 
 A theme for the Django admin, built on [Oat UI](https://oat.ink/), a very small library that styles plain HTML.
 With options for lists, filters, forms, actions and dashboards.
@@ -23,7 +23,7 @@ With options for lists, filters, forms, actions and dashboards.
 - **Tested versions.** Django 5.2, 6.0 and 6.1, with every Python that the release supports, from 3.10 to 3.15,
   and PyPy.
 
-**[Look at the preview](https://uno-takashi.github.io/django-oat-admin/)**: the example project as static pages, in all
+**[Look at the preview](https://django-oat-admin.u-not.app/)**: the example project as static pages, in all
 languages, light and dark. Saving and running actions need a server, so they do nothing there.
 
 ## Installation

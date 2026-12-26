@@ -48,7 +48,7 @@ classifiers = [
 ]
 
 [project.urls]
-Preview = "https://uno-takashi.github.io/django-oat-admin/"
+Preview = "https://django-oat-admin.u-not.app/"
 Documentation = "https://github.com/Uno-Takashi/django-oat-admin/tree/main/docs"
 Changelog = "https://github.com/Uno-Takashi/django-oat-admin/blob/main/CHANGELOG.md"
 Source = "https://github.com/Uno-Takashi/django-oat-admin"
