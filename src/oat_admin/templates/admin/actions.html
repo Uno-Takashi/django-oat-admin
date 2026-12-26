@@ -1,0 +1,21 @@
+{% load i18n oat_admin %}
+<div class="actions">
+  {% block actions %}
+    {% block actions-form %}
+    {% for field in action_form %}{% if field.label %}<label><span class="sr-only">{{ field.label }}</span> {{ field|styled }}</label>{% else %}{{ field }}{% endif %}{% endfor %}
+    {% endblock %}
+    {% block actions-submit %}
+    <button type="submit" class="outline small button" name="index" value="{{ action_index|default:0 }}">{% django_text "Run" "Go" %}</button>
+    {% endblock %}
+    {% block actions-counter %}
+    {% if actions_selection_counter %}
+    <span class="action-counter" data-actions-icnt="{{ cl.result_list|length }}" aria-live="polite" aria-atomic="true">{{ selection_note }}</span>
+    {% if cl.result_count != cl.result_list|length %}
+    <span class="all hidden">{% if cl.paginator.is_infinite %}{% translate "All selected" %}{% else %}{{ selection_note_all }}{% endif %}</span>
+    <span class="question hidden"><a role="button" href="#">{% if cl.paginator.is_infinite %}{% blocktranslate %}Select all {{ module_name }}{% endblocktranslate %}{% else %}{% blocktranslate with cl.result_count as total_count %}Select all {{ total_count }} {{ module_name }}{% endblocktranslate %}{% endif %}</a></span>
+    <span class="clear hidden"><a role="button" href="#">{% translate "Clear selection" %}</a></span>
+    {% endif %}
+    {% endif %}
+    {% endblock %}
+  {% endblock %}
+</div>

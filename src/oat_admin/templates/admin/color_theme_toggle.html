@@ -1,0 +1,12 @@
+{% load i18n oat_admin %}
+{% oat_setup as setup %}
+{% if not setup.theme %}
+<ot-dropdown class="theme-menu">
+  <button type="button" class="ghost icon small" id="theme-menu-trigger" popovertarget="theme-menu" aria-haspopup="menu" aria-expanded="false" aria-label="{% translate 'Colour scheme' %}">{% icon "sun" "light-only" %}{% icon "moon" "dark-only" %}</button>
+  <menu popover id="theme-menu" role="menu" aria-labelledby="theme-menu-trigger">
+    <button type="button" role="menuitem" data-theme-choice="light">{% icon "sun" %}{% translate 'Light' %}{% icon "check" "chosen" %}</button>
+    <button type="button" role="menuitem" data-theme-choice="dark">{% icon "moon" %}{% translate 'Dark' %}{% icon "check" "chosen" %}</button>
+    <button type="button" role="menuitem" data-theme-choice="auto">{% icon "monitor" %}{% translate 'System' %}{% icon "check" "chosen" %}</button>
+  </menu>
+</ot-dropdown>
+{% endif %}

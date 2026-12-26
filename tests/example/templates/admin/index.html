@@ -1,0 +1,41 @@
+{% extends "admin/index.html" %}
+{% load oat_admin %}
+
+{% block dashboard %}
+{% if revenue %}
+<div class="dashboard-section">
+  <div class="columns-3">
+    {% component "oat_admin/components/card.html" with title="Revenue" icon="euro" %}
+      {% component "oat_admin/components/title.html" with component_class="OrderTotal" %}{% endcomponent %}
+      {% component "oat_admin/components/text.html" %}All orders{% endcomponent %}
+    {% endcomponent %}
+    {% component "oat_admin/components/card.html" with title="Paid" icon="circle-check" %}
+      {% component "oat_admin/components/title.html" with component_class="OrderTotal" status="paid" %}{% endcomponent %}
+      {% component "oat_admin/components/text.html" %}Ready to send{% endcomponent %}
+    {% endcomponent %}
+    {% component "oat_admin/components/card.html" with title="New" icon="clock" %}
+      {% component "oat_admin/components/title.html" with component_class="OrderTotal" status="new" %}{% endcomponent %}
+      {% component "oat_admin/components/text.html" %}Waiting for the payment{% endcomponent %}
+    {% endcomponent %}
+  </div>
+  <div class="columns-2">
+    {% component "oat_admin/components/card.html" with title="Revenue by week" %}
+      {% component "oat_admin/components/chart/bar.html" with data=revenue height=220 label="Revenue by week" %}{% endcomponent %}
+    {% endcomponent %}
+    {% component "oat_admin/components/card.html" with title="Orders by week" %}
+      {% component "oat_admin/components/chart/line.html" with data=orders options=from_zero height=220 label="Orders by week" %}{% endcomponent %}
+    {% endcomponent %}
+    {% component "oat_admin/components/card.html" with title="Status" description="Share of all orders, and the last 40" %}
+      {% component "oat_admin/components/flex.html" with col=1 class="gap-6" %}
+        {% component "oat_admin/components/progress.html" with items=statuses %}{% endcomponent %}
+        {% component "oat_admin/components/tracker.html" with data=latest label="The last orders" %}{% endcomponent %}
+      {% endcomponent %}
+    {% endcomponent %}
+    {% capture as all_products silent %}{% url "admin:shop_product_changelist" as products %}{% component "oat_admin/components/link.html" with href=products icon="package" %}All products{% endcomponent %}{% endcapture %}
+    {% component "oat_admin/components/card.html" with title="Best sellers" footer=all_products %}
+      {% component "oat_admin/components/table.html" with table=best %}{% endcomponent %}
+    {% endcomponent %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

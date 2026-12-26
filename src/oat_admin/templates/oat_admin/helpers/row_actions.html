@@ -1,0 +1,15 @@
+{% load i18n oat_admin %}
+{# Safari 18 ignores `popovertarget` on the buttons of a form. With `form=""` a button belongs to none. #}
+<td class="row-actions">
+  <div>
+    {% for action in buttons %}{% include "oat_admin/helpers/action_item.html" with size="icon-sm" icon_only=True %}{% endfor %}
+    {% if items %}
+    <ot-dropdown>
+      <button type="button" form="" class="ghost icon small" id="row-{{ row }}-trigger" popovertarget="row-{{ row }}-menu" aria-haspopup="menu" aria-expanded="false" aria-label="{% translate 'Actions' %}: {{ object|object_text }}">{% icon "ellipsis-vertical" %}</button>
+      <menu popover id="row-{{ row }}-menu" role="menu" aria-labelledby="row-{{ row }}-trigger">
+        {% for action in items %}{% include "oat_admin/helpers/action_item.html" with role="menuitem" %}{% endfor %}
+      </menu>
+    </ot-dropdown>
+    {% endif %}
+  </div>
+</td>

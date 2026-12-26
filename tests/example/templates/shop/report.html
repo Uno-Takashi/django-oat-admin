@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% load oat_admin %}
+
+{% block content %}
+{% component "oat_admin/components/flex.html" with class="items-center gap-4 mb-4" %}
+  {% component "oat_admin/components/navigation.html" with items=periods label="Period" %}{% endcomponent %}
+  {% component "oat_admin/components/button.html" with href="?print=1" variant="default" icon="printer" %}Print{% endcomponent %}
+  {% component "oat_admin/components/button.html" with icon="mail" name="send" value="1" %}Send{% endcomponent %}
+{% endcomponent %}
+{% component "oat_admin/components/card.html" with title="Goal" title_icon="target" label="2026" %}
+  {% component "oat_admin/components/progress.html" with title="Orders" description=description value=goal color="success" %}{% endcomponent %}
+  {% component "oat_admin/components/separator.html" %}{% endcomponent %}
+  {% component "oat_admin/components/text.html" %}
+    {% component "oat_admin/components/icon.html" %}info{% endcomponent %}
+    The goal counts all orders. {% component "oat_admin/components/link.html" with href="https://example.com/" external=1 %}How we count{% endcomponent %}
+  {% endcomponent %}
+{% endcomponent %}
+{% endblock %}

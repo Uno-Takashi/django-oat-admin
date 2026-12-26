@@ -1,0 +1,17 @@
+{% load i18n admin_list oat_admin %}
+<header><h2 id="changelist-filter-header">{% translate 'Filter' %}</h2></header>
+<search id="changelist-filter" aria-labelledby="changelist-filter-header">
+  {% if cl.oat.has_filter_form %}<form id="changelist-filter-form" method="get">{% endif %}
+  {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
+  {% if cl.oat.has_filter_form %}{% for name, value in cl.oat.other_parameters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}</form>{% endif %}
+</search>
+{% if cl.is_facets_optional or cl.has_active_filters or cl.oat.has_filter_form %}
+<footer id="changelist-filter-extra-actions">
+  {% if cl.oat.has_filter_form %}<button type="submit" form="changelist-filter-form" class="small">{% translate "Apply filters" %}</button>{% endif %}
+  {% if cl.has_active_filters %}<a href="{{ cl.clear_all_filters_qs }}" class="button outline small">{% translate "Clear all filters" %}</a>{% endif %}
+  {% if cl.is_facets_optional %}
+  {% if cl.add_facets %}<a href="{{ cl.remove_facet_link }}" class="button ghost small hidelink">{% translate "Hide counts" %}</a>
+  {% else %}<a href="{{ cl.add_facet_link }}" class="button ghost small viewlink">{% translate "Show counts" %}</a>{% endif %}
+  {% endif %}
+</footer>
+{% endif %}

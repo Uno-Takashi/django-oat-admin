@@ -1,0 +1,19 @@
+{% load i18n admin_urls oat_admin %}
+<div class="submit-row">
+{% block submit-row %}
+  {% if show_save %}<input type="submit" value="{% translate 'Save' %}" class="default" name="_save">{% endif %}
+  {% if show_save_as_new %}<input type="submit" value="{% translate 'Save as new' %}" class="outline" name="_saveasnew">{% endif %}
+  {% if show_save_and_add_another %}<input type="submit" value="{% translate 'Save and add another' %}" class="outline" name="_addanother">{% endif %}
+  {% if show_save_and_continue %}<input type="submit" value="{% if can_change %}{% translate 'Save and continue editing' %}{% else %}{% translate 'Save and view' %}{% endif %}" class="outline" name="_continue">{% endif %}
+  {% for action in actions_submit_line %}<button type="submit" name="{{ action.name }}" value="1"{% button_attributes action.variant.button %}{% attributes action.attrs %}>{% if action.icon %}{% icon action.icon %}{% endif %}{{ action.title }}</button>
+  {% endfor %}
+  {% if show_close %}
+  {% url opts|admin_urlname:'changelist' as changelist_url %}
+  <a href="{% add_preserved_filters changelist_url %}" class="button outline closelink">{% translate 'Close' %}</a>
+  {% endif %}
+  {% if show_delete_link and original %}
+  {% url opts|admin_urlname:'delete' original.pk|admin_urlquote as delete_url %}
+  <a href="{% add_preserved_filters delete_url %}" class="button deletelink" data-variant="danger">{% icon "trash-2" %}{% translate "Delete" %}</a>
+  {% endif %}
+{% endblock %}
+</div>

@@ -1,0 +1,17 @@
+{% load i18n oat_admin %}
+{% url 'admin:index' as index_url %}
+{% if site_dropdown %}
+<ot-dropdown class="brand-menu">
+  <button type="button" class="ghost brand" id="site-menu-trigger" popovertarget="site-menu" aria-haspopup="menu" aria-expanded="false">
+    {% include "oat_admin/helpers/brand.html" %}
+    {% icon "chevrons-up-down" %}
+  </button>
+  <menu popover id="site-menu" role="menu" aria-labelledby="site-menu-trigger">
+    {% for link in site_dropdown %}
+    <a role="menuitem" href="{{ link.link }}"{% attributes link.attrs %}>{% if link.icon %}{% icon link.icon %}{% endif %}{{ link.title }}</a>
+    {% endfor %}
+  </menu>
+</ot-dropdown>
+{% else %}
+<div id="site-name"><a class="brand" href="{{ index_url }}">{% include "oat_admin/helpers/brand.html" %}</a></div>
+{% endif %}

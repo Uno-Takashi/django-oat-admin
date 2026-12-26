@@ -1,0 +1,14 @@
+{% load i18n oat_admin %}
+<dialog id="action-dialog" closedby="any" aria-labelledby="action-dialog-title"{% if dialog.description %} aria-describedby="action-dialog-description"{% endif %}>
+  <header>
+    <h2 id="action-dialog-title">{{ title }}</h2>
+    {% if dialog.description %}<p id="action-dialog-description">{{ dialog.description }}</p>{% endif %}
+  </header>
+  <section>
+    <form method="post" action="{{ action_path }}" id="action-dialog-form"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% include "oat_admin/helpers/dialog_form.html" %}</form>
+  </section>
+  <footer>
+    <button type="button" class="outline" commandfor="action-dialog" command="close">{% translate 'Cancel' %}</button>
+    <button type="submit" form="action-dialog-form"{% if dialog.variant %}{% button_attributes dialog.variant.button %}{% endif %}>{% firstof dialog.form_submit_text _('Submit') %}</button>
+  </footer>
+</dialog>
