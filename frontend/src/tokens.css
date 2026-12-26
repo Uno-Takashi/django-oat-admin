@@ -1,0 +1,47 @@
+/* Tokens that Oat does not have, and the few of its colours that are too light for small text on a grey or tinted
+   background (WCAG asks for 4.5:1). */
+@layer theme {
+  :root {
+    --muted-foreground: light-dark(#63636c, #a1a1aa);
+    --danger: light-dark(#c62828, #f4807b);
+    --success: light-dark(#007a30, #6cc070);
+    --warning: light-dark(#955200, #f0a030);
+    --info: light-dark(#1d5fbf, #7db4f5);
+
+    --header-height: 3.5rem;
+    --sidebar-width: 16rem;
+
+    /* Series of charts. Checked for colour blindness between neighbours, and against the light and the dark card. */
+    --chart-1: light-dark(#257de0, #338ced);
+    --chart-2: light-dark(#f47230, #e76624);
+    --chart-3: light-dark(#00b894, #00a888);
+    --chart-4: light-dark(#f2a600, #d28e05);
+    --chart-5: light-dark(#ee7fac, #e24d8b);
+    --chart-6: light-dark(#008a17, #0aac23);
+    --chart-7: light-dark(#6a4ce2, #9887ef);
+    --chart-8: light-dark(#ec4647, #eb6263);
+    /* Of areas that show a state. The tokens for text are too dark for them. */
+    --state-success: #0aac23;
+    --state-warning: #fbb315;
+    --state-danger: #dc2626;
+  }
+
+  /* `light dark`, Oat's default, follows the system. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-variant="info"] {
+    --_variant-color: var(--info);
+  }
+}
+
+@layer base {
+  /* An accent that carries white text is too dark for text on a dark card. */
+  a {
+    color: light-dark(var(--primary), color-mix(in srgb, var(--primary) 65%, #fff));
+  }
+}

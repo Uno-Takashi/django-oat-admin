@@ -1,0 +1,516 @@
+/* Forms: fieldsets, tabs, inlines and the row with the save buttons. */
+
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+[role="tabpanel"] {
+  padding: 0;
+}
+
+/* Django's fieldsets hold the parts of a form, Oat's are boxes. */
+fieldset.module {
+  min-inline-size: 0;
+  margin: 0;
+
+  &:not(.card) {
+    padding: 0;
+    border: 0;
+  }
+  > :is(h2, .description),
+  > details > .description {
+    margin: 0 0 var(--space-5);
+  }
+  > details {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+
+    > summary {
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      &:hover {
+        background: none;
+      }
+    }
+    &[open] > summary {
+      margin-block-end: var(--space-5);
+      border: 0;
+    }
+    > :not(summary) {
+      margin-inline: 0;
+      margin-block-start: 0;
+    }
+    > :last-child {
+      margin-block-end: 0;
+    }
+  }
+}
+.fieldset-heading,
+.inline-heading {
+  margin: 0;
+  font-size: var(--text-6);
+
+  > .badge {
+    margin-inline-start: var(--space-2);
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.description {
+  font-size: var(--text-7);
+  color: var(--muted-foreground);
+}
+.fieldset-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+
+  > .form-row {
+    max-inline-size: 48rem;
+  }
+  > .form-multiline {
+    display: grid;
+    align-items: start;
+    gap: var(--space-5);
+
+    @media (width > 768px) {
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+
+      > .fieldBox.checkbox-row {
+        padding-block-start: var(--space-8);
+      }
+    }
+  }
+  /* A line whose fields are all hidden by their conditions */
+  > .form-row:not(:has(> .field:not([hidden]))) {
+    display: none;
+  }
+}
+.form-before > :last-child {
+  margin-block-end: var(--space-6);
+}
+.form-after > :first-child {
+  margin-block-start: var(--space-6);
+}
+
+ot-tabs {
+  display: block;
+}
+.form-tabs > [role="tablist"] {
+  margin-block-end: var(--space-6);
+}
+/* The name of a tab is the heading of its fieldset. */
+.fieldset-tabs {
+  > [role="tablist"] {
+    max-inline-size: 100%;
+    margin-block-end: var(--space-5);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    > [role="tab"] {
+      flex: none;
+      gap: var(--space-2);
+    }
+  }
+  > [role="tabpanel"] > fieldset > .fieldset-heading {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+.field {
+  min-inline-size: 0;
+  margin: 0;
+
+  &:is(fieldset) {
+    padding: 0;
+    border: 0;
+  }
+  > legend {
+    padding: 0;
+  }
+  > :is(label, legend, .field-label) {
+    display: block;
+    font-size: var(--text-7);
+    font-weight: var(--font-medium);
+  }
+  > .checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* A mistake is always worth reading, whether or not its field can be marked. */
+  .error {
+    display: block;
+    color: var(--danger);
+  }
+  &.checkbox-row {
+    display: flex;
+    align-items: start;
+    gap: var(--space-2);
+
+    > input {
+      margin-block-start: 0.2em;
+      flex-shrink: 0;
+    }
+    > section {
+      flex: 1;
+    }
+  }
+}
+.required::after {
+  content: " *";
+  color: var(--danger);
+}
+.readonly {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-7);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+
+  > p {
+    white-space: normal;
+  }
+  a {
+    text-decoration: underline;
+  }
+}
+.control > input[type="number"] {
+  max-inline-size: 12rem;
+}
+select:not([multiple]):dir(rtl) {
+  background-position: left var(--space-2) center;
+}
+select[multiple] {
+  min-block-size: 8rem;
+  padding: var(--space-1);
+  background-image: none;
+
+  > option {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-small);
+  }
+}
+
+/* Labels beside the fields */
+form[data-compressed] {
+  .fieldset-body {
+    gap: 0;
+
+    > .form-row {
+      max-inline-size: none;
+      padding-block: var(--space-3);
+      border-block-end: 1px solid var(--border);
+
+      &:first-child {
+        padding-block-start: 0;
+      }
+      &:last-child {
+        padding-block-end: 0;
+        border: 0;
+      }
+    }
+  }
+  @media (width > 768px) {
+    .form-row:not(.form-multiline) > .field:not(.checkbox-row, [hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 14rem) minmax(0, 42rem);
+      column-gap: var(--space-6);
+
+      > :is(label, .field-label) {
+        padding-block-start: var(--space-3);
+      }
+      > :not(label, legend, .field-label) {
+        grid-column: 2;
+      }
+      > .readonly {
+        padding-block-start: var(--space-2);
+      }
+    }
+    .form-row:not(.form-multiline) > .checkbox-row {
+      padding-inline-start: 15.5rem;
+    }
+  }
+}
+
+/* The buttons stay in sight while the form scrolls. */
+.submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  > .deletelink {
+    @media (width >= 40rem) {
+      margin-inline-start: auto;
+    }
+  }
+}
+.form-footer {
+  z-index: 3;
+  margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--background);
+  border-block-start: 1px solid var(--border);
+
+  @media (width > 768px) {
+    position: sticky;
+    inset-block-end: 0;
+    margin: 0 calc(var(--space-6) * -1) calc(var(--space-6) * -1);
+    padding-inline: var(--space-6);
+  }
+  &:not(:has(.submit-row > *)) {
+    display: none;
+  }
+}
+.form-body > .actions {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+}
+
+/* Inlines */
+.inline-group {
+  scroll-margin-block-start: 5rem;
+}
+.inline-paginator {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border);
+}
+.inline-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  > .inline-related:not(.empty-form) {
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-medium);
+
+    &.dragging {
+      background-color: var(--muted);
+    }
+    > h3 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-2);
+      margin: 0;
+      font-size: var(--text-7);
+      font-weight: var(--font-normal);
+
+      .inline_label {
+        color: var(--muted-foreground);
+      }
+      > .delete,
+      > span:has(> .inline-deletelink) {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin-inline-start: auto;
+      }
+      > .drag-handle {
+        margin: -0.375rem 0 -0.375rem -0.375rem;
+      }
+    }
+    > .inline-fields {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      margin-block-start: var(--space-4);
+
+      &[hidden] {
+        display: none;
+      }
+    }
+  }
+}
+.fold {
+  padding: var(--space-1) 0;
+  font-weight: var(--font-normal);
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
+  > svg {
+    color: var(--muted-foreground);
+    transition: transform var(--transition-fast);
+  }
+  &:dir(rtl) > svg {
+    transform: rotate(180deg);
+  }
+  &[aria-expanded="true"] > svg {
+    transform: rotate(90deg);
+  }
+}
+/* Links that Django's script adds */
+.add-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-8);
+  font-weight: var(--font-medium);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+
+  &:hover {
+    background-color: var(--accent);
+  }
+  &::before {
+    content: "";
+    inline-size: 1rem;
+    block-size: 1rem;
+    background: url("../img/add.svg") center / contain no-repeat;
+  }
+}
+.inline-deletelink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.75rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-8);
+  font-weight: var(--font-medium);
+  color: var(--danger);
+  border-radius: var(--radius-medium);
+
+  &:hover {
+    color: var(--danger);
+    background-color: color-mix(in srgb, var(--danger) 10%, transparent);
+  }
+}
+
+.tabular {
+  .table {
+    /* As wide as the card */
+    inline-size: auto;
+    margin-inline: calc(var(--space-6) * -1);
+
+    :is(th, td) {
+      padding-inline: var(--space-3);
+    }
+    td {
+      vertical-align: top;
+    }
+    :is(th, td):first-child {
+      padding-inline-start: var(--space-6);
+    }
+    :is(th, td):last-child {
+      padding-inline-end: var(--space-6);
+    }
+    /* Without saved objects the first column is empty. */
+    &:not(:has(tr.has_original)) .original {
+      inline-size: 1px;
+      padding: 0;
+
+      + :is(th, td) {
+        padding-inline-start: var(--space-6);
+      }
+    }
+    .control {
+      min-inline-size: 8rem;
+
+      :is(input, select, textarea) {
+        margin-block-start: 0;
+      }
+      &:has(> [type="checkbox"]) {
+        min-inline-size: 0;
+        padding-block-start: 0.375rem;
+      }
+    }
+    .readonly {
+      margin: 0;
+      padding-block-start: 0.375rem;
+    }
+    .column-delete,
+    td.delete {
+      inline-size: 1px;
+      text-align: center;
+    }
+    td.delete {
+      padding-block-start: 1.125rem;
+    }
+    .original:has(> .drag-handle) {
+      position: relative;
+      padding-inline-start: 3.5rem;
+
+      > .drag-handle {
+        position: absolute;
+        inset: var(--space-3) auto auto var(--space-4);
+
+        &:dir(rtl) {
+          inset: var(--space-3) var(--space-4) auto auto;
+        }
+      }
+    }
+    .original > p {
+      display: flex;
+      flex-direction: column;
+      padding-block-start: 0.375rem;
+
+      &:has(> :not(.sr-only)) {
+        min-inline-size: 7rem;
+      }
+      > a {
+        font-size: var(--text-8);
+      }
+    }
+    .row-form-errors {
+      border: 0;
+
+      > td {
+        padding-block-end: 0;
+      }
+    }
+    .add-row:hover {
+      background: none;
+    }
+  }
+  .card:not(:has(> .inline-paginator, > details > .inline-paginator)) {
+    padding-block-end: var(--space-2);
+  }
+  .inline-paginator {
+    margin-block-start: 0;
+  }
+}
+.help-tooltip {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+
+  > svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    vertical-align: middle;
+  }
+}
+
+/* Without scripts nothing opens these. */
+@media (scripting: none) {
+  #content-main :is([role="tabpanel"], .inline-fields)[hidden] {
+    display: flex;
+  }
+}
+
+/* Safari draws a search field in its own way. */
+input[type="search"] {
+  appearance: none;
+}
