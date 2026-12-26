@@ -1,0 +1,97 @@
+/* Deletion, history and account pages. */
+
+.delete-confirmation .card {
+  > section + section {
+    margin-block-start: var(--space-5);
+  }
+  h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-7);
+  }
+  ul:not(.delete-summary) {
+    margin: 0;
+    padding-inline-start: var(--space-4);
+    font-size: var(--text-7);
+
+    a {
+      text-decoration: underline;
+    }
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-start: var(--space-6);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border);
+  }
+}
+.delete-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-7);
+    background-color: var(--muted);
+    border-radius: var(--radius-medium);
+  }
+}
+#change-history {
+  .table {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-medium);
+
+    :is(th, td) {
+      padding-inline: var(--space-4);
+    }
+    th[scope="row"] {
+      inline-size: 1px;
+      font-weight: var(--font-normal);
+      white-space: nowrap;
+    }
+  }
+  .changelist-footer {
+    padding-inline: 0;
+    border: 0;
+  }
+}
+.form-intro {
+  margin-block-end: var(--space-4);
+  font-size: var(--text-7);
+  color: var(--muted-foreground);
+}
+/* The fields of a short form in a card or a dialog */
+.fieldset,
+#action-dialog-form {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+/* Choice between a password and none, for users */
+.messagelist.unusable-password {
+  margin: 0;
+  font-size: var(--text-7);
+  color: var(--warning);
+}
+body.outside #content {
+  p {
+    margin: 0;
+    font-size: var(--text-7);
+    color: var(--muted-foreground);
+  }
+  form {
+    display: grid;
+    gap: var(--space-4);
+  }
+  p > .button {
+    inline-size: 100%;
+    color: var(--primary-foreground);
+    text-decoration: none;
+  }
+}

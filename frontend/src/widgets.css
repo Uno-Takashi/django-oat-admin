@@ -1,0 +1,544 @@
+/* Widgets of Django: what its scripts build is only reachable through CSS. */
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+
+  &.inline {
+    flex-flow: row wrap;
+    gap: var(--space-2) var(--space-5);
+  }
+  > fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > legend {
+      padding: 0 0 var(--space-2);
+      font-size: var(--text-8);
+      color: var(--muted-foreground);
+    }
+  }
+  &.radio-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+    align-items: stretch;
+    gap: var(--space-3);
+
+    > label {
+      gap: var(--space-3);
+      padding: var(--space-3);
+      font-weight: var(--font-medium);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-medium);
+
+      &:hover {
+        background-color: var(--faint);
+      }
+      &:has(:checked) {
+        border-color: var(--primary);
+        background-color: color-mix(in srgb, var(--primary) 5%, transparent);
+      }
+    }
+  }
+}
+[data-autogrow] {
+  field-sizing: content;
+  min-block-size: 5rem;
+}
+.array {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-2);
+  max-inline-size: 28rem;
+
+  > .array-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    inline-size: 100%;
+
+    > :first-child {
+      flex: 1;
+      min-inline-size: 0;
+    }
+  }
+  @media (scripting: none) {
+    button {
+      display: none;
+    }
+  }
+}
+/* Fixed text or an icon in the frame of the field. Oat's `fieldset.group` would give it a name of its own. */
+.affixes {
+  display: flex;
+  margin-block-start: var(--space-1);
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-3);
+    font-size: var(--text-7);
+    color: var(--muted-foreground);
+    background-color: var(--muted);
+    border: 1px solid var(--input);
+
+    &:first-child {
+      border-inline-end: 0;
+      border-start-start-radius: var(--radius-medium);
+      border-end-start-radius: var(--radius-medium);
+    }
+    &:last-child {
+      border-inline-start: 0;
+      border-start-end-radius: var(--radius-medium);
+      border-end-end-radius: var(--radius-medium);
+    }
+  }
+  > input {
+    margin: 0;
+
+    &:not(:first-child) {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+    &:not(:last-child) {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+}
+input[type="color"] {
+  inline-size: 3.5rem;
+  block-size: 2.25rem;
+  margin-block-start: var(--space-1);
+  padding: var(--space-1);
+  cursor: pointer;
+  background-color: var(--background);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-medium);
+
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  &::-webkit-color-swatch {
+    border: 0;
+    border-radius: var(--radius-small);
+  }
+}
+.color-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+
+  &:has(:checked) > [type="color"] {
+    opacity: 0.4;
+  }
+}
+
+/* Links beside a related object. They get their address when something is chosen. */
+.related-widget-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+
+  > :first-child {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  &:has(> .selector, > select[multiple], > .choices) {
+    align-items: start;
+  }
+  > select ~ .select2 {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+.related-widget-wrapper-link:not([href]) {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.raw-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  > input {
+    inline-size: 10rem;
+  }
+  > a.button {
+    margin-block-start: var(--space-1);
+  }
+  > strong {
+    font-size: var(--text-7);
+  }
+}
+.file-upload,
+.url {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-7);
+  overflow-wrap: anywhere;
+
+  > p {
+    margin: 0;
+  }
+  a {
+    text-decoration: underline;
+  }
+}
+input[type="file"] {
+  max-inline-size: 100%;
+  margin-block-start: var(--space-1);
+  font-size: var(--text-7);
+  color: var(--muted-foreground);
+}
+
+/* Date and time: the scripts add links after the field. */
+.datetime {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+
+  label {
+    inline-size: 100%;
+    font-size: var(--text-8);
+    font-weight: var(--font-normal);
+    color: var(--muted-foreground);
+  }
+}
+.control:has(> .vDateField, > .vTimeField),
+.datetime > div,
+:is(.date, .time) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.vDateField,
+.vTimeField {
+  inline-size: 9rem;
+}
+.datetimeshortcuts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-8);
+  color: var(--muted-foreground);
+
+  :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    padding: 0 0.375rem;
+    font-size: inherit;
+    font-weight: var(--font-normal);
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-medium);
+
+    &:hover {
+      color: var(--foreground);
+      background-color: var(--accent);
+    }
+  }
+  .clock-icon,
+  .date-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+    overflow: hidden;
+    text-indent: -24rem;
+  }
+  .date-icon {
+    background: url("../img/calendar.svg") center / contain no-repeat;
+  }
+  .clock-icon {
+    background: url("../img/clock.svg") center / contain no-repeat;
+  }
+}
+.timezonewarning {
+  inline-size: 100%;
+  font-size: var(--text-8);
+}
+
+/* `div` before Django 6.1, `dialog` since. The script sets the position. */
+.calendarbox,
+.clockbox {
+  inline-size: 16rem;
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--text-7);
+  color: var(--card-foreground);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-medium);
+
+  &:is(dialog) {
+    position: absolute;
+    inset: auto;
+    transition: none;
+  }
+  &::backdrop {
+    background: none;
+  }
+  > * {
+    padding: 0 !important;
+  }
+  h2 {
+    margin: 0;
+    padding: 0 var(--space-2) var(--space-2);
+    font-size: var(--text-7);
+  }
+  a {
+    color: var(--foreground);
+    border-radius: var(--radius-medium);
+
+    &:hover {
+      background-color: var(--accent);
+    }
+  }
+}
+.timelist {
+  margin: 0;
+  list-style: none;
+
+  a {
+    display: block;
+    padding: var(--space-1) var(--space-2);
+  }
+}
+.calendarbox > div:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+.calendarnav-previous,
+.calendarnav-next {
+  position: relative;
+  z-index: 1;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  overflow: hidden;
+  text-indent: -24rem;
+}
+.calendarnav-previous {
+  background: url("../img/left.svg") center / 1rem no-repeat;
+}
+.calendarnav-next {
+  background: url("../img/right.svg") center / 1rem no-repeat;
+}
+.calendar {
+  margin-block-start: -1.75rem;
+
+  table {
+    table-layout: fixed;
+    text-align: center;
+  }
+  caption {
+    padding-block-end: var(--space-2);
+    line-height: 1.75rem;
+    font-weight: var(--font-medium);
+  }
+  tr {
+    border: 0;
+  }
+  th {
+    padding: 0;
+    font-size: var(--text-8);
+    font-weight: var(--font-normal);
+    text-align: center;
+  }
+  td {
+    padding: 0;
+  }
+  td > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .today > a {
+    background-color: var(--accent);
+  }
+  .selected > a {
+    color: var(--primary-foreground);
+    background-color: var(--primary);
+  }
+}
+.calendar-shortcuts {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--space-2);
+  font-size: var(--text-8);
+
+  a {
+    padding: var(--space-1);
+  }
+}
+.calendar-cancel {
+  margin: var(--space-2) 0 0;
+  padding-block-start: var(--space-2) !important;
+  text-align: center;
+  font-size: var(--text-8);
+  border-block-start: 1px solid var(--border);
+
+  a {
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    text-decoration: none;
+  }
+}
+
+/* Two lists for many-to-many fields */
+.selector {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+  margin-block-start: var(--space-1);
+
+  @media (width > 768px) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+
+    &.stacked {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  select {
+    flex: 1;
+    block-size: 13rem;
+    margin: 0;
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+.selector-available,
+.selector-chosen {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-medium);
+
+  &:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px rgb(from var(--ring) r g b / 0.25);
+  }
+}
+.selector-available-title,
+.selector-chosen-title {
+  padding: var(--space-2) var(--space-3) 0;
+
+  .helptext {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+.selector-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-block-end: 1px solid var(--border);
+
+  .search-label-icon {
+    display: block;
+    inline-size: 1rem;
+    block-size: 1rem;
+    background: url("../img/search.svg") center / contain no-repeat;
+  }
+  input {
+    margin: 0;
+    padding-inline: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+}
+.selector-chooseall,
+.selector-clearall,
+.list-footer-display {
+  justify-content: flex-start;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-8);
+  font-weight: var(--font-normal);
+  color: var(--muted-foreground);
+  background: none;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--foreground);
+    background-color: var(--accent);
+  }
+}
+.selector-chosen:not(.selector-chosen--with-filtered) .list-footer-display {
+  display: none;
+}
+.selector-chooser {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (width > 768px) {
+    .selector:not(.stacked) & {
+      flex-direction: column;
+    }
+  }
+  button {
+    display: block;
+    inline-size: 2rem;
+    block-size: 2rem;
+    padding: 0;
+    overflow: hidden;
+    text-indent: -24rem;
+    background-color: var(--background);
+    border: 1px solid var(--input);
+
+    &:hover:not(:disabled) {
+      background-color: var(--accent);
+    }
+    &:dir(rtl) {
+      transform: rotate(180deg);
+    }
+    .stacked & {
+      transform: rotate(90deg);
+    }
+    @media (width <= 768px) {
+      transform: rotate(90deg);
+    }
+  }
+  .selector-add {
+    background-image: url("../img/right.svg");
+  }
+  .selector-remove {
+    background-image: url("../img/left.svg");
+  }
+  button:is(.selector-add, .selector-remove) {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+}

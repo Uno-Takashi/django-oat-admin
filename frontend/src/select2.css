@@ -1,0 +1,93 @@
+/* Select2 comes with its own stylesheets, which are in no layer and so win over every layer. */
+.select2-container--admin-autocomplete.select2-container {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-start: var(--space-1);
+
+  #result_list & {
+    margin: 0;
+  }
+  .select2-selection {
+    min-block-size: 2.375rem;
+    background-color: var(--background);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-medium);
+    outline: none;
+  }
+  .select2-selection--single {
+    block-size: 2.375rem;
+
+    .select2-selection__rendered {
+      padding-inline: var(--space-3) 3rem;
+      font-size: var(--text-7);
+      line-height: 2.25rem;
+      color: var(--foreground);
+    }
+    .select2-selection__arrow {
+      block-size: 2.25rem;
+
+      b {
+        border-block-start-color: var(--muted-foreground);
+      }
+    }
+    .select2-selection__clear {
+      block-size: auto;
+      line-height: 2.25rem;
+      color: var(--muted-foreground);
+    }
+  }
+  .select2-selection--multiple .select2-selection__choice {
+    font-size: var(--text-8);
+    color: var(--secondary-foreground);
+    background-color: var(--secondary);
+    border: 0;
+    border-radius: var(--radius-small);
+  }
+  &.select2-container--focus .select2-selection,
+  &.select2-container--open .select2-selection {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px rgb(from var(--ring) r g b / 0.25);
+  }
+  .select2-dropdown {
+    margin: 0;
+    font-size: var(--text-7);
+    color: var(--card-foreground);
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-medium);
+    box-shadow: var(--shadow-medium);
+  }
+  .select2-search--dropdown {
+    padding: var(--space-2);
+    background: none;
+
+    .select2-search__field {
+      margin: 0;
+      padding: var(--space-1) var(--space-2);
+      color: var(--foreground);
+      background-color: var(--background);
+      border: 1px solid var(--input);
+      border-radius: var(--radius-medium);
+      outline: none;
+    }
+  }
+  .select2-results > .select2-results__options {
+    padding: var(--space-1);
+    color: var(--foreground);
+    background: none;
+  }
+  .select2-results__option {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-small);
+  }
+  .select2-results__option[aria-selected="true"] {
+    font-weight: var(--font-medium);
+    color: var(--foreground);
+    background: none;
+  }
+  .select2-results__option--highlighted[aria-selected] {
+    color: var(--foreground);
+    background-color: var(--accent);
+  }
+}

@@ -1,0 +1,707 @@
+// Behaviour of the theme. Loaded with `defer` and before Oat's script, which defines its elements and starts them on
+// DOMContentLoaded. There are no inline handlers, so a strict Content Security Policy works.
+(() => {
+  const root = document.documentElement;
+  const { nonce } = document.currentScript;
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
+  const store = (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Storage may be unavailable; nothing depends on it.
+    }
+  };
+
+  // Colour scheme
+  const markThemeChoice = () => {
+    for (const item of $$('[data-theme-choice]')) {
+      if (item.dataset.themeChoice === root.dataset.theme) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    }
+  };
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-theme-choice]');
+    if (!item) return;
+    dispatchEvent(new CustomEvent('oat-admin:theme', { detail: item.dataset.themeChoice }));
+    item.closest('[popover]').hidePopover();
+  });
+  document.addEventListener('oat-admin:themechange', markThemeChoice);
+  markThemeChoice();
+
+  // Sidebar. Oat's button sets `data-sidebar-open`, which opens the drawer on narrow screens and closes the sidebar on
+  // wide ones. Only the state on wide screens is remembered.
+  const layout = $('[data-sidebar-layout]');
+  if (layout) {
+    const narrow = matchMedia('(width <= 768px)');
+    const toggle = $('#toggle-nav-sidebar');
+    const setUp = () => layout.toggleAttribute('data-sidebar-open', !narrow.matches && root.dataset.sidebar === 'closed');
+    const follow = () => {
+      const state = layout.hasAttribute('data-sidebar-open') === narrow.matches ? 'open' : 'closed';
+      toggle?.setAttribute('aria-expanded', String(state === 'open'));
+      if (narrow.matches || root.dataset.sidebar === state) return;
+      root.dataset.sidebar = state;
+      store('oat-admin.sidebar', state);
+    };
+    setUp();
+    narrow.addEventListener('change', setUp);
+    new MutationObserver(follow).observe(layout, { attributeFilter: ['data-sidebar-open'] });
+    follow();
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && narrow.matches && layout.hasAttribute('data-sidebar-open')) {
+        layout.removeAttribute('data-sidebar-open');
+        toggle?.focus();
+      }
+    });
+
+    const sidebar = $('#nav-sidebar');
+    const current = $('[aria-current="page"]', sidebar);
+    if (current) sidebar.scrollTop = current.offsetTop - sidebar.offsetTop - sidebar.clientHeight / 2;
+
+    const filter = $('#nav-filter');
+    filter?.addEventListener('input', () => {
+      const term = filter.value.trim().toLowerCase();
+      for (const group of $$(':scope > [role="group"]', sidebar)) {
+        let found = false;
+        for (const item of $$('li', group)) {
+          const matches = !term || item.textContent.toLowerCase().includes(term);
+          item.hidden = !matches;
+          found ||= matches;
+        }
+        group.hidden = !found;
+        const details = $('details.nav-group', group);
+        if (details && term && found) details.open = true;
+      }
+    });
+  }
+
+  // Dialogs with `closedby="any"`, in browsers that do not know it: a click beside the dialog closes it, but not the
+  // end of a selection that began inside.
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const isBeside = ({ target, clientX: x, clientY: y }) => {
+      const box = target.matches?.('dialog[closedby="any"]') && target.getBoundingClientRect();
+      return box && (x < box.left || x > box.right || y < box.top || y > box.bottom);
+    };
+    let began;
+    document.addEventListener('pointerdown', (event) => (began = isBeside(event)), true);
+    document.addEventListener('click', (event) => {
+      if (began && isBeside(event)) event.target.close();
+    });
+  }
+
+  // Command search. The results come from the server.
+  const command = $('#command');
+  if (command) {
+    const input = $('input', command);
+    const list = $('[role="listbox"]', command);
+    const key = command.dataset.history;
+    let timer;
+    let request;
+    let isWaiting = false;
+    let opensFirst = false;
+
+    if (/Mac|iP/.test(navigator.platform)) for (const hint of $$('.command-button kbd')) hint.textContent = '⌘ K';
+
+    // The focus stays in the field; `aria-activedescendant` tells which result Enter opens.
+    const choose = (item) => {
+      for (const option of $$('[role="option"]', list)) option.setAttribute('aria-selected', String(option === item));
+      if (!item) return input.removeAttribute('aria-activedescendant');
+      input.setAttribute('aria-activedescendant', item.id);
+      item.scrollIntoView({ block: 'nearest' });
+    };
+    const chosen = () => $('[aria-selected="true"]', list);
+    const show = (nodes, state) => {
+      list.dataset.empty = list.dataset[state];
+      list.replaceChildren(...nodes);
+      const options = $$('[role="option"]', list);
+      options.forEach((option, index) => Object.assign(option, { id: `command-result-${index}`, tabIndex: -1 }));
+      choose(options[0]);
+    };
+    const recent = () => {
+      try {
+        return JSON.parse(localStorage.getItem(key)) || [];
+      } catch {
+        return [];
+      }
+    };
+    const showStart = () => {
+      const entries = key ? recent() : [];
+      if (!entries.length) return show([], 'start');
+      const group = document.importNode($('template', command).content, true);
+      const option = $('a', group);
+      for (const { title, description, link } of entries) {
+        const item = option.cloneNode(true);
+        item.setAttribute('href', link);
+        $('.command-title', item).textContent = title;
+        $('.command-description', item).textContent = description;
+        option.before(item);
+      }
+      option.remove();
+      show(group.children, 'start');
+    };
+    const search = async (term) => {
+      request = new AbortController();
+      const { signal } = request;
+      try {
+        const response = await fetch(`${command.dataset.url}?${new URLSearchParams({ s: term })}`, { signal });
+        // Without a session the answer is the login page.
+        if (!response.ok || response.redirected) throw new Error(response.statusText);
+        const results = new DOMParser().parseFromString(await response.text(), 'text/html').body.children;
+        show([...results], 'none');
+      } catch {
+        if (signal.aborted) return;
+        show([], 'failed');
+      }
+      isWaiting = false;
+      command.ariaBusy = null;
+      if (opensFirst) chosen()?.click();
+      opensFirst = false;
+    };
+    const update = () => {
+      clearTimeout(timer);
+      request?.abort();
+      opensFirst = false;
+      const term = input.value.trim();
+      isWaiting = Boolean(term);
+      command.ariaBusy = isWaiting ? 'true' : null;
+      if (term) timer = setTimeout(search, 150, term);
+      else showStart();
+    };
+
+    input.addEventListener('input', update);
+    command.addEventListener('close', () => {
+      input.value = '';
+      update();
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') {
+        const item = chosen();
+        if (isWaiting) opensFirst = true;
+        else if (item?.href && (event.ctrlKey || event.metaKey)) window.open(item.href);
+        else item?.click();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const options = $$('[role="option"]', list);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        choose(options.at((options.indexOf(chosen()) + step) % options.length));
+      } else return;
+      event.preventDefault();
+    });
+    list.addEventListener('pointermove', ({ target }) => {
+      const item = target.closest('[role="option"]');
+      if (item && item !== chosen()) choose(item);
+    });
+    list.addEventListener('click', ({ target }) => {
+      const item = target.closest('[role="option"]');
+      if (!item || !key) return;
+      if (item.matches('button')) {
+        store(key, '[]');
+        return showStart();
+      }
+      const text = (name) => $(name, item)?.textContent ?? '';
+      const link = item.getAttribute('href');
+      const entry = { title: text('.command-title'), description: text('.command-description'), link };
+      store(key, JSON.stringify([entry, ...recent().filter((other) => other.link !== link)].slice(0, 8)));
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!$('dialog[open]')) command.showModal();
+    });
+    showStart();
+  }
+
+  // Actions that ask first. The form is fetched into a dialog and checked by the server; only a valid one is sent,
+  // as an ordinary form, so the browser shows whatever the action answers. Without the header the answer is not a
+  // dialog (login page, no permission, a form that needs scripts) and the browser opens the address itself.
+  const HEADER = 'X-Oat-Dialog';
+  const parse = (html) => new DOMParser().parseFromString(html, 'text/html').querySelector('dialog');
+  const focusFirst = (dialog) =>
+    ($('[aria-invalid="true"]', dialog) ?? $('form :is(input:not([type="hidden"]), select, textarea)', dialog))?.focus();
+
+  document.addEventListener('click', async (event) => {
+    const link = event.target.closest('a[data-action-dialog]');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    if (link.ariaBusy === 'true') return;
+    link.ariaBusy = 'true';
+    try {
+      const response = await fetch(link.href, { headers: { [HEADER]: 'form' } });
+      if (!response.headers.has(HEADER)) return location.assign(link.href);
+      $('#action-dialog')?.remove();
+      const dialog = document.importNode(parse(await response.text()), true);
+      link.closest('[popover]')?.hidePopover();
+      document.body.append(dialog);
+      dialog.showModal();
+      focusFirst(dialog);
+    } catch {
+      location.assign(link.href);
+    } finally {
+      link.ariaBusy = null;
+    }
+  });
+
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    // Not `form.id`, because a field may be called "id". The same goes for the filters.
+    if (form !== $('#action-dialog-form')) return;
+    event.preventDefault();
+    const dialog = form.closest('dialog');
+    if (dialog.ariaBusy === 'true') return;
+    dialog.ariaBusy = 'true';
+    let answer;
+    try {
+      // `getAttribute`, because a field may be called "action".
+      answer = await fetch(form.getAttribute('action'), {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { [HEADER]: 'validate' },
+      });
+    } catch {
+      // The ordinary form shows what is wrong.
+    }
+    dialog.ariaBusy = null;
+    if (answer?.headers.get(HEADER) === 'invalid') {
+      form.replaceChildren(...$('form', parse(await answer.text())).childNodes);
+      return focusFirst(dialog);
+    }
+    HTMLFormElement.prototype.submit.call(form);
+    dialog.close();
+  });
+
+  // Filters: what filters nothing stays out of the address
+  document.addEventListener('formdata', ({ target, formData }) => {
+    if (target !== $('#changelist-filter-form')) return;
+    for (const field of $$('.filter-fields [name]', target)) {
+      const { idle } = field.dataset;
+      if (idle === undefined ? !field.value : Number(field.value) === Number(idle)) formData.delete(field.name);
+    }
+  });
+  document.addEventListener('input', ({ target }) => {
+    if (!target.matches('.filter-fields input[type="range"]')) return;
+    // The two ends of a range push each other.
+    const [from, to] = $$('input[type="range"]', target.closest('.filter-fields'));
+    if (Number(from.value) > Number(to.value)) {
+      const other = target === from ? to : from;
+      other.value = target.value;
+      other.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    $(`output[for="${CSS.escape(target.id)}"]`).value = target.value;
+  });
+  document.addEventListener('change', ({ target }) => {
+    const dropdown = target.closest('.dropdown-checkboxes');
+    if (!dropdown) return;
+    const summary = $('summary > span', dropdown);
+    const chosen = $$('input:checked', dropdown).map((input) => input.parentElement.textContent.trim());
+    summary.textContent = chosen.join(', ') || summary.dataset.empty;
+  });
+
+  // Tabs: the open one is part of the address, so a link or the way back leads to it.
+  document.addEventListener('click', (event) => {
+    const tab = event.target.closest('ot-tabs > [role="tablist"] > [role="tab"]');
+    if (tab) history.replaceState(history.state, '', `#${tab.getAttribute('aria-controls')}`);
+  });
+  const linked = () => {
+    try {
+      return document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    } catch {
+      return null; // Such as "#100%"
+    }
+  };
+  const panel = linked();
+  if (panel && panel.matches('ot-tabs > [role="tabpanel"]') && !$('.errornote')) {
+    // Oat's script starts later and shows the panel of the selected tab.
+    for (const tab of $$(':scope > [role="tablist"] > [role="tab"]', panel.parentElement)) {
+      tab.setAttribute('aria-selected', String(tab.getAttribute('aria-controls') === panel.id));
+    }
+  }
+
+  // Select2 tells only jQuery about a change.
+  const onChange = (form, callback) => {
+    form.addEventListener('input', callback);
+    if (window.django?.jQuery) window.django.jQuery(form).on('change', callback);
+    else form.addEventListener('change', callback);
+  };
+
+  // Forms: a warning before changes are lost. Django's scripts send change events while the page loads, so the
+  // contents are compared instead. After a mistake they are not saved in any case.
+  const guarded = $('form[data-warn-unsaved]');
+  if (guarded) {
+    const contents = () => {
+      const lists = $$('.selector select', guarded).map((select) => select.name);
+      return JSON.stringify([
+        [...new FormData(guarded)].filter(([name]) => !lists.includes(name)).map(([name, value]) => [name, value.name ?? value]),
+        $$('.selector-chosen option', guarded).map((option) => option.value),
+      ]);
+    };
+    let before = null;
+    let isSaving = false;
+    addEventListener('load', () => {
+      if (!$('.errornote', guarded)) before = contents();
+    });
+    guarded.addEventListener('submit', () => (isSaving = true));
+    addEventListener('beforeunload', (event) => {
+      if (!isSaving && contents() !== before) event.preventDefault();
+    });
+  }
+
+  // Forms: fields that depend on others. The expressions are read by the server.
+  const conditional = $('form[data-conditions]');
+  if (conditional) {
+    const valueOf = (name) => {
+      const field = conditional.elements.namedItem(name);
+      if (field instanceof RadioNodeList) {
+        const inputs = [...field];
+        return inputs.some((input) => input.type === 'radio')
+          ? field.value
+          : inputs
+              .filter((input) => (input.type === 'checkbox' ? input.checked : input.value))
+              .map((input) => input.value);
+      }
+      if (field.type === 'checkbox') return field.checked;
+      return field.multiple ? [...field.selectedOptions].map((option) => option.value) : field.value;
+    };
+    const areNumbers = (a, b) => [a, b].every((value) => value !== '' && !Number.isNaN(Number(value)));
+    const isEqual = (a, b) => {
+      if (Array.isArray(a)) return a.includes(String(b));
+      return String(a) === String(b) || (areNumbers(a, b) && Number(a) === Number(b));
+    };
+    const isLess = (a, b) => {
+      if (a === '' || b === '') return false;
+      return areNumbers(a, b) ? Number(a) < Number(b) : String(a) < String(b);
+    };
+    const evaluate = ([kind, ...parts]) => {
+      if (kind === 'value') return parts[0] ?? '';
+      if (kind === 'field') return valueOf(parts[0]);
+      const isTrue = (part) => {
+        const value = evaluate(part);
+        return Array.isArray(value) ? value.length > 0 : Boolean(value);
+      };
+      if (kind === '!') return !isTrue(parts[0]);
+      if (kind === '&&') return isTrue(parts[0]) && isTrue(parts[1]);
+      if (kind === '||') return isTrue(parts[0]) || isTrue(parts[1]);
+      const [a, b] = parts.map(evaluate);
+      if (kind === '==') return isEqual(a, b);
+      if (kind === '!=') return !isEqual(a, b);
+      if (kind === '<') return isLess(a, b);
+      if (kind === '>') return isLess(b, a);
+      return isEqual(a, b) || (kind === '<=' ? isLess(a, b) : isLess(b, a));
+    };
+    const fieldsOf = ([kind, ...parts]) => {
+      if (kind === 'field') return parts;
+      return kind === 'value' ? [] : parts.flatMap(fieldsOf);
+    };
+    const rules = Object.entries(JSON.parse(conditional.dataset.conditions)).flatMap(([name, condition]) => {
+      // A field that is read-only for this user has no value here. Then nothing is hidden.
+      if (!fieldsOf(condition).every((field) => conditional.elements.namedItem(field))) return [];
+      const rows = $$(`.field-${CSS.escape(name)}`, conditional).filter((row) => !row.closest('.inline-group'));
+      const boxes = rows.filter((row) => row.matches('.fieldBox'));
+      return (boxes.length ? boxes : rows).map((row) => ({ row, condition }));
+    });
+    const update = () => {
+      for (const { row, condition } of rules) row.hidden = !evaluate(condition) && !$('.error', row);
+    };
+    update();
+    onChange(conditional, update);
+  }
+
+  // Lists of values: there is always one field, which new ones are copied from.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.array-add, .array-remove');
+    if (!button) return;
+    const array = button.closest('.array');
+    const items = $$('.array-item', array);
+    const fieldOf = (item) => $('input, select, textarea', item);
+    if (button.matches('.array-add')) {
+      const item = items.at(-1).cloneNode(true);
+      fieldOf(item).removeAttribute('id');
+      fieldOf(item).value = '';
+      items.at(-1).after(item);
+      fieldOf(item).focus();
+    } else {
+      const item = button.closest('.array-item');
+      const next = items[items.indexOf(item) + 1] || items[items.indexOf(item) - 1];
+      if (next) item.remove();
+      else fieldOf(item).value = '';
+      fieldOf(next || item).focus();
+    }
+    array.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // A colour that is chosen takes the place of "no colour".
+  document.addEventListener('input', ({ target }) => {
+    if (target.matches('.color-field > [type="color"]')) $('[type="checkbox"]', target.parentElement).checked = false;
+  });
+
+  // Text areas that grow, in browsers whose CSS cannot do it
+  if (!CSS.supports('field-sizing', 'content')) {
+    const grow = (area) => {
+      if (!area.offsetParent) return;
+      area.style.height = 'auto';
+      area.style.height = `${area.scrollHeight + 2}px`;
+    };
+    document.addEventListener('input', ({ target }) => target.matches('[data-autogrow]') && grow(target));
+    addEventListener('load', () => $$('[data-autogrow]').forEach(grow));
+  }
+
+  // Sections below a row
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-row-sections]');
+    if (!button) return;
+    const sections = document.getElementById(button.dataset.rowSections);
+    sections.hidden = !sections.hidden;
+    button.setAttribute('aria-expanded', String(!sections.hidden));
+  });
+
+  // Objects of a stacked inline
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.inline-related > h3 > .fold');
+    if (!button) return;
+    const fields = $(':scope > .inline-fields', button.closest('.inline-related'));
+    fields.hidden = !fields.hidden;
+    button.setAttribute('aria-expanded', String(!fields.hidden));
+  });
+
+  // Order of rows, in lists and inlines: drag the handle, or use the arrow keys on it. The numbers are saved with
+  // the form.
+  for (const ordered of $$('[data-ordering-field]')) {
+    const rowOf = (element) => element.closest('tr, .inline-related');
+    const rows = () => $$('.drag-handle', ordered).map(rowOf);
+    const numberOf = (row) => $(`[name$="-${CSS.escape(ordered.dataset.orderingField)}"]`, row);
+    const isDescending = ordered.dataset.direction === 'desc';
+    // A row, its errors and its sections stay together. The row that moves is never taken out of the page, because it
+    // would lose the focus and the pointer: its neighbours change sides instead.
+    const unit = (row) =>
+      [row.previousElementSibling, row, row.nextElementSibling].filter(
+        (part, index) => part && part.matches(['.row-errors, .row-form-errors', '*', '.row-sections'][index]),
+      );
+    const neighbour = (row, step) => {
+      let next = row[step];
+      while (next && !$('.drag-handle', next)) next = next[step];
+      return next;
+    };
+    const up = (row) => {
+      const above = neighbour(row, 'previousElementSibling');
+      if (above) unit(row).at(-1).after(...unit(above));
+      return above;
+    };
+    const down = (row) => {
+      const below = neighbour(row, 'nextElementSibling');
+      if (below) unit(row)[0].before(...unit(below));
+      return below;
+    };
+    const renumber = () => {
+      const inputs = rows().map(numberOf);
+      const numbers = inputs.map((input) => Number(input.value) || 0).sort((a, b) => a - b);
+      numbers.forEach((number, index) => {
+        if (index && number <= numbers[index - 1]) numbers[index] = numbers[index - 1] + 1;
+      });
+      if (isDescending) numbers.reverse();
+      inputs.forEach((input, index) => (input.value = numbers[index]));
+    };
+
+    // After a mistake the rows come back in their old order, but with the new numbers.
+    if ($('.errornote')) {
+      const number = (row) => (Number(numberOf(row).value) || 0) * (isDescending ? -1 : 1);
+      const sorted = rows().sort((a, b) => number(a) - number(b));
+      const start = document.createComment('');
+      if (sorted.length) unit(rows()[0])[0].before(start);
+      start.after(...sorted.flatMap(unit));
+      start.remove();
+    }
+
+    ordered.addEventListener('keydown', (event) => {
+      if (!event.target.matches('.drag-handle') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      if ((event.key === 'ArrowUp' ? up : down)(rowOf(event.target))) renumber();
+    });
+    ordered.addEventListener('pointerdown', (event) => {
+      const handle = event.target.closest('.drag-handle');
+      if (!handle || event.button) return;
+      const row = rowOf(handle);
+      const middle = (other) => other.getBoundingClientRect().top + other.offsetHeight / 2;
+      const move = ({ clientY }) => {
+        for (let other; (other = neighbour(row, 'previousElementSibling')) && clientY < middle(other); ) up(row);
+        for (let other; (other = neighbour(row, 'nextElementSibling')) && clientY > middle(other); ) down(row);
+      };
+      const stop = () => {
+        document.removeEventListener('pointermove', move);
+        row.classList.remove('dragging');
+        renumber();
+      };
+      row.classList.add('dragging');
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', stop, { once: true });
+      document.addEventListener('pointercancel', stop, { once: true });
+    });
+  }
+
+  // What Django's scripts build. Select2 does not take over the name of its field.
+  const makeAccessible = () => {
+    for (const select of $$('select.admin-autocomplete')) {
+      const name = select.ariaLabel ?? select.labels[0]?.textContent.trim();
+      const box = select.nextElementSibling;
+      if (!name || !box?.matches('.select2')) continue;
+      for (const part of $$('[role="combobox"], [role="textbox"], .select2-search__field', box)) {
+        part.removeAttribute('aria-labelledby');
+        part.ariaLabel = name;
+      }
+    }
+    for (const hint of $$('.help-tooltip[aria-label]')) hint.role = 'img';
+    // A table that scrolls can be reached with the keyboard, also when nothing in it takes the focus.
+    for (const box of $$('.table')) {
+      if (box.scrollWidth > box.clientWidth && !$('a, button, input, select, textarea', box)) box.tabIndex = 0;
+    }
+  };
+  addEventListener('load', makeAccessible); // The dual lists are built on `load`,
+  document.addEventListener('DOMContentLoaded', () => window.django?.jQuery?.(makeAccessible)); // Select2 when jQuery is ready.
+  document.addEventListener('formset:added', () => setTimeout(makeAccessible));
+
+  // Charts. Chart.js is large, so only a page with a chart loads it.
+  const load = (src) =>
+    new Promise((resolve, reject) => {
+      const script = Object.assign(document.createElement('script'), { nonce, src, onload: resolve, onerror: reject });
+      document.head.append(script);
+    });
+  // A canvas knows no variables, so every colour in the options becomes what it is on the page at this moment.
+  const inColours = (value, probe) => {
+    if (Array.isArray(value)) return value.map((part) => inColours(part, probe));
+    if (value && Object.getPrototypeOf(value) === Object.prototype) {
+      return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, inColours(part, probe)]));
+    }
+    if (typeof value !== 'string' || !/^(?:var|color-mix|light-dark)\(/.test(value)) return value;
+    probe.style.color = value;
+    return getComputedStyle(probe).color;
+  };
+  // A line through the points that the tooltip describes
+  const crosshair = {
+    id: 'crosshair',
+    beforeDatasetsDraw({ ctx, chartArea: { top, bottom }, options, tooltip }) {
+      const [point] = tooltip?.getActiveElements() ?? [];
+      if (!point) return;
+      ctx.strokeStyle = options.scales.x.border.color;
+      ctx.beginPath();
+      ctx.moveTo(point.element.x, top);
+      ctx.lineTo(point.element.x, bottom);
+      ctx.stroke();
+    },
+  };
+  const LINE = {
+    borderWidth: 2,
+    borderJoinStyle: 'round',
+    pointRadius: 0,
+    pointHoverRadius: 4,
+    pointHoverBackgroundColor: ({ dataset }) => dataset.borderColor,
+    pointHoverBorderColor: ({ dataset }) => dataset.borderColor,
+  };
+  const BAR = { maxBarThickness: 24, borderSkipped: 'start' };
+  const drawChart = (canvas) => {
+    const { type } = canvas.dataset;
+    const { labels, datasets } = JSON.parse(canvas.dataset.chart);
+    const options = JSON.parse(canvas.dataset.options);
+    const setting = (name) => datasets.find((dataset) => name in dataset)?.[name];
+    const suffix = setting('suffixYAxis');
+    const axis = (name, defaults) => {
+      const own = options.scales?.[name];
+      const ticks = { color: 'var(--muted-foreground)', padding: 8, ...defaults.ticks, ...own?.ticks };
+      return { ...defaults, ...own, ticks };
+    };
+    const text = { color: 'var(--foreground)' };
+    const quiet = { color: 'var(--muted-foreground)' };
+    const line = { color: 'var(--border)' };
+    const rtl = root.dir === 'rtl';
+    const config = {
+      type,
+      plugins: type === 'line' ? [crosshair] : [],
+      data: {
+        labels,
+        datasets: datasets.map((dataset, index) => {
+          const { backgroundColor, borderColor, fill } = dataset;
+          const color = borderColor ?? backgroundColor ?? (index < 8 ? `var(--chart-${index + 1})` : 'var(--muted-foreground)');
+          const isLine = (dataset.type ?? type) === 'line';
+          const surface = backgroundColor ?? (isLine && fill ? `color-mix(in srgb, ${color} 10%, transparent)` : color);
+          return {
+            ...(isLine ? LINE : BAR),
+            hoverBackgroundColor: surface,
+            ...dataset,
+            borderColor: color,
+            backgroundColor: surface,
+          };
+        }),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        ...options,
+        plugins: {
+          legend: {
+            display: datasets.length > 1,
+            position: 'bottom',
+            rtl,
+            labels: { ...quiet, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8 },
+          },
+          tooltip: {
+            enabled: canvas.dataset.tooltip !== 'false',
+            rtl,
+            usePointStyle: true,
+            boxPadding: 4,
+            padding: 8,
+            backgroundColor: 'var(--card)',
+            borderColor: line.color,
+            borderWidth: 1,
+            titleColor: text.color,
+            bodyColor: text.color,
+          },
+          ...options.plugins,
+        },
+        scales: {
+          ...options.scales,
+          x: axis('x', { display: setting('displayXAxis') ?? true, grid: { display: false }, border: line, ticks: { maxTicksLimit: setting('maxTicksXLimit') } }),
+          y: axis('y', {
+            display: setting('displayYAxis') ?? true,
+            grid: line,
+            border: { display: false },
+            ticks: {
+              display: true,
+              maxTicksLimit: 6,
+              callback(value, ...rest) {
+                const text = Chart.Ticks.formatters.numeric.call(this, value, ...rest);
+                return suffix ? `${text} ${suffix}` : text;
+              },
+            },
+          }),
+        },
+      },
+    };
+    const probe = canvas.parentElement.appendChild(document.createElement('span'));
+    probe.style.transition = 'none'; // Otherwise the colour is still the one before.
+    const chart = new Chart(canvas, inColours(config, probe));
+    probe.remove();
+    canvas.dataset.drawn = 'true';
+    return Object.assign(canvas, { chart }).chart;
+  };
+  const drawCharts = async () => {
+    const charts = $$('canvas[data-chart]');
+    if (!charts.length) return;
+    await load(charts[0].dataset.script);
+    Object.assign(Chart.defaults, { animation: false, locale: root.lang });
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    let drawn = charts.map(drawChart);
+    document.addEventListener('oat-admin:themechange', () => {
+      for (const chart of drawn) chart.destroy();
+      drawn = charts.map(drawChart);
+    });
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Sizes from Python. A `style` attribute would need a weaker policy.
+    for (const element of $$('[data-max-height]')) element.style.maxHeight = `${Number(element.dataset.maxHeight)}px`;
+    for (const element of $$('[data-width]')) element.style.width = `${Number(element.dataset.width)}px`;
+    for (const element of $$('[data-height]')) element.style.height = `${Number(element.dataset.height)}px`;
+    drawCharts();
+
+    // Transitions start with the first change by the user, not while the page is set up.
+    requestAnimationFrame(() => requestAnimationFrame(() => root.toggleAttribute('data-ready', true)));
+  });
+})();

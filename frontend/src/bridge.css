@@ -1,0 +1,154 @@
+/* Markup that Django, its scripts and other apps generate. Our own templates do not need this file. It covers what
+   they cannot change, and keeps the pages of other apps usable that were written for Django's own stylesheet. */
+
+:root {
+  /* The names that stylesheets for the admin use. */
+  --primary-fg: var(--primary-foreground);
+  --body-fg: var(--foreground);
+  --body-bg: var(--background);
+  --body-quiet-color: var(--muted-foreground);
+  --body-medium-color: var(--foreground);
+  --body-loud-color: var(--foreground);
+  --header-color: var(--foreground);
+  --header-branding-color: var(--foreground);
+  --header-bg: var(--background);
+  --header-link-color: var(--foreground);
+  --breadcrumbs-fg: var(--muted-foreground);
+  --breadcrumbs-link-fg: var(--muted-foreground);
+  --breadcrumbs-bg: var(--background);
+  --link-fg: var(--foreground);
+  --link-hover-color: var(--foreground);
+  --link-selected-fg: var(--foreground);
+  --hairline-color: var(--border);
+  --border-color: var(--border);
+  --error-fg: var(--danger);
+  --message-success-bg: color-mix(in srgb, var(--success) 10%, var(--background));
+  --message-warning-bg: color-mix(in srgb, var(--warning) 10%, var(--background));
+  --message-error-bg: color-mix(in srgb, var(--danger) 10%, var(--background));
+  --darkened-bg: var(--muted);
+  --selected-bg: var(--accent);
+  --selected-row: var(--muted);
+  --button-fg: var(--primary-foreground);
+  --button-bg: var(--primary);
+  --button-hover-bg: color-mix(in srgb, var(--primary) 80%, transparent);
+  --default-button-bg: var(--primary);
+  --default-button-hover-bg: color-mix(in srgb, var(--primary) 80%, transparent);
+  --close-button-bg: var(--secondary);
+  --close-button-hover-bg: var(--accent);
+  --delete-button-bg: var(--danger);
+  --delete-button-hover-bg: color-mix(in srgb, var(--danger) 80%, transparent);
+  --object-tools-fg: var(--foreground);
+  --object-tools-bg: var(--secondary);
+  --object-tools-hover-bg: var(--accent);
+}
+
+.hidden,
+#content .hidden,
+.empty-form,
+body .admin-autocomplete.hidden {
+  display: none;
+}
+/* Not `span.clear`, the way back from "Select all". */
+:is(br, div).clear {
+  display: none;
+}
+
+/* `ol` since Django 6.1; before that a `div` with "›" between the links. */
+div.breadcrumbs {
+  display: block;
+}
+
+.errornote:not([role="alert"]) {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-7);
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 8%, transparent);
+  border-radius: var(--radius-medium);
+}
+.errorlist {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-8);
+  color: var(--danger);
+  list-style: none;
+
+  > li {
+    margin: 0;
+  }
+}
+.help,
+.helptext {
+  font-size: var(--text-8);
+  color: var(--muted-foreground);
+
+  ul {
+    margin: 0;
+    padding-inline-start: var(--space-4);
+  }
+}
+.messagelist > li {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-7);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+}
+#content > p {
+  margin: 0;
+  font-size: var(--text-7);
+}
+
+/* Links that other apps use as buttons */
+a.button:not(:is(.outline, .ghost, .link, [data-variant])):hover {
+  color: var(--primary-foreground);
+}
+.object-tools > li > a:not(.button),
+.cancel-link:not(.button),
+.closelink:not(.button),
+.deletelink:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-7);
+  font-weight: var(--font-medium);
+  color: var(--foreground);
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+
+  &:hover {
+    background-color: var(--accent);
+  }
+}
+.deletelink:not(.button) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Forms on pages without own templates: password reset, other apps */
+form:not([id]) > fieldset.module,
+form:not([id]) > div > fieldset.module {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Icons that Django writes as images. The files are named by their start, because their names may contain a hash. */
+img[src*="/admin/img/icon-yes"],
+img[src*="/admin/img/icon-no"],
+img[src*="/admin/img/icon-unknown"] {
+  display: inline-block;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+img[src*="/admin/img/icon-yes"] {
+  content: url("../img/yes.svg");
+}
+img[src*="/admin/img/icon-no"] {
+  content: url("../img/no.svg");
+}
+img[src*="/admin/img/icon-unknown"] {
+  content: url("../img/unknown.svg");
+}

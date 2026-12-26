@@ -1,0 +1,15 @@
+/* The whole stylesheet: Oat as it is published, then the theme in a layer of its own. Oat's utilities still win over
+   the theme, and a project's stylesheet, which is in no layer, wins over both. */
+@layer theme, base, components, admin, animations, utilities;
+
+@import "@knadh/oat/oat.min.css";
+@import "./tokens.css";
+@import "./looks.css" layer(admin);
+@import "./frame.css" layer(admin);
+@import "./lists.css" layer(admin);
+@import "./forms.css" layer(admin);
+@import "./widgets.css" layer(admin);
+@import "./pages.css" layer(admin);
+@import "./components.css" layer(admin);
+@import "./bridge.css" layer(admin);
+@import "./select2.css";
