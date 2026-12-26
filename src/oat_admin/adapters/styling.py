@@ -6,7 +6,7 @@ Oat styles the elements themselves, so ordinary fields need no class.
 from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 
-# Django puts every choice into a `div` of its own. Ours are rows of labels, which Oat knows how to style.
+# Shown as rows of labels instead of Django's nested `div`s.
 _CHOICE_TEMPLATES = {
     "django/forms/widgets/radio.html",
     "django/forms/widgets/checkbox_select.html",
