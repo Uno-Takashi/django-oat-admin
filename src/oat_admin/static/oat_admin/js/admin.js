@@ -13,26 +13,46 @@
     }
   };
 
-  // Colour scheme
-  const markThemeChoice = () => {
-    for (const item of $$('[data-theme-choice]')) {
-      if (item.dataset.themeChoice === root.dataset.theme) item.setAttribute('aria-current', 'true');
-      else item.removeAttribute('aria-current');
-    }
+  const setUpThemeChoice = () => {
+    const markThemeChoice = () => {
+      for (const item of $$('[data-theme-choice]')) {
+        if (item.dataset.themeChoice === root.dataset.theme) item.setAttribute('aria-current', 'true');
+        else item.removeAttribute('aria-current');
+      }
+    };
+    document.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-theme-choice]');
+      if (!item) return;
+      dispatchEvent(new CustomEvent('oat-admin:theme', { detail: item.dataset.themeChoice }));
+      item.closest('[popover]').hidePopover();
+    });
+    document.addEventListener('oat-admin:themechange', markThemeChoice);
+    markThemeChoice();
   };
-  document.addEventListener('click', (event) => {
-    const item = event.target.closest('[data-theme-choice]');
-    if (!item) return;
-    dispatchEvent(new CustomEvent('oat-admin:theme', { detail: item.dataset.themeChoice }));
-    item.closest('[popover]').hidePopover();
-  });
-  document.addEventListener('oat-admin:themechange', markThemeChoice);
-  markThemeChoice();
+
+  const setUpNavigationFilter = (sidebar) => {
+    const filter = $('#nav-filter');
+    filter?.addEventListener('input', () => {
+      const term = filter.value.trim().toLowerCase();
+      for (const group of $$(':scope > [role="group"]', sidebar)) {
+        let found = false;
+        for (const item of $$('li', group)) {
+          const matches = !term || item.textContent.toLowerCase().includes(term);
+          item.hidden = !matches;
+          found ||= matches;
+        }
+        group.hidden = !found;
+        const details = $('details.nav-group', group);
+        if (details && term && found) details.open = true;
+      }
+    });
+  };
 
   // Sidebar. Oat's button sets `data-sidebar-open`, which opens the drawer on narrow screens and closes the sidebar on
   // wide ones. Only the state on wide screens is remembered.
-  const layout = $('[data-sidebar-layout]');
-  if (layout) {
+  const setUpSidebar = () => {
+    const layout = $('[data-sidebar-layout]');
+    if (!layout) return;
     const narrow = matchMedia('(width <= 768px)');
     const toggle = $('#toggle-nav-sidebar');
     const setUp = () => layout.toggleAttribute('data-sidebar-open', !narrow.matches && root.dataset.sidebar === 'closed');
@@ -57,27 +77,13 @@
     const sidebar = $('#nav-sidebar');
     const current = $('[aria-current="page"]', sidebar);
     if (current) sidebar.scrollTop = current.offsetTop - sidebar.offsetTop - sidebar.clientHeight / 2;
-
-    const filter = $('#nav-filter');
-    filter?.addEventListener('input', () => {
-      const term = filter.value.trim().toLowerCase();
-      for (const group of $$(':scope > [role="group"]', sidebar)) {
-        let found = false;
-        for (const item of $$('li', group)) {
-          const matches = !term || item.textContent.toLowerCase().includes(term);
-          item.hidden = !matches;
-          found ||= matches;
-        }
-        group.hidden = !found;
-        const details = $('details.nav-group', group);
-        if (details && term && found) details.open = true;
-      }
-    });
-  }
+    setUpNavigationFilter(sidebar);
+  };
 
   // Dialogs with `closedby="any"`, in browsers that do not know it: a click beside the dialog closes it, but not the
   // end of a selection that began inside.
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const setUpDialogs = () => {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
     const isBeside = ({ target, clientX: x, clientY: y }) => {
       const box = target.matches?.('dialog[closedby="any"]') && target.getBoundingClientRect();
       return box && (x < box.left || x > box.right || y < box.top || y > box.bottom);
@@ -87,14 +93,50 @@
     document.addEventListener('click', (event) => {
       if (began && isBeside(event)) event.target.close();
     });
-  }
+  };
+
+  // The results that were opened last. Without a key none are remembered.
+  const recentItems = (key) => {
+    const all = () => {
+      try {
+        return (key && JSON.parse(localStorage.getItem(key))) || [];
+      } catch {
+        return [];
+      }
+    };
+    return {
+      all,
+      add: (item) => key && store(key, JSON.stringify([item, ...all().filter(({ link }) => link !== item.link)].slice(0, 8))),
+      clear: () => store(key, '[]'),
+    };
+  };
+  const recentGroup = (template, entries) => {
+    const group = document.importNode(template.content, true);
+    const option = $('a', group);
+    for (const { title, description, link } of entries) {
+      const item = option.cloneNode(true);
+      item.setAttribute('href', link);
+      $('.command-title', item).textContent = title;
+      $('.command-description', item).textContent = description;
+      option.before(item);
+    }
+    option.remove();
+    return group.children;
+  };
+  const fetchResults = async (url, term, signal) => {
+    const response = await fetch(`${url}?${new URLSearchParams({ s: term })}`, { signal });
+    // Without a session the answer is the login page.
+    if (!response.ok || response.redirected) throw new Error(response.statusText);
+    return [...new DOMParser().parseFromString(await response.text(), 'text/html').body.children];
+  };
 
   // Command search. The results come from the server.
-  const command = $('#command');
-  if (command) {
+  const setUpCommandSearch = () => {
+    const command = $('#command');
+    if (!command) return;
     const input = $('input', command);
     const list = $('[role="listbox"]', command);
-    const key = command.dataset.history;
+    const recent = recentItems(command.dataset.history);
     let timer;
     let request;
     let isWaiting = false;
@@ -117,37 +159,15 @@
       options.forEach((option, index) => Object.assign(option, { id: `command-result-${index}`, tabIndex: -1 }));
       choose(options[0]);
     };
-    const recent = () => {
-      try {
-        return JSON.parse(localStorage.getItem(key)) || [];
-      } catch {
-        return [];
-      }
-    };
     const showStart = () => {
-      const entries = key ? recent() : [];
-      if (!entries.length) return show([], 'start');
-      const group = document.importNode($('template', command).content, true);
-      const option = $('a', group);
-      for (const { title, description, link } of entries) {
-        const item = option.cloneNode(true);
-        item.setAttribute('href', link);
-        $('.command-title', item).textContent = title;
-        $('.command-description', item).textContent = description;
-        option.before(item);
-      }
-      option.remove();
-      show(group.children, 'start');
+      const entries = recent.all();
+      show(entries.length ? recentGroup($('template', command), entries) : [], 'start');
     };
     const search = async (term) => {
       request = new AbortController();
       const { signal } = request;
       try {
-        const response = await fetch(`${command.dataset.url}?${new URLSearchParams({ s: term })}`, { signal });
-        // Without a session the answer is the login page.
-        if (!response.ok || response.redirected) throw new Error(response.statusText);
-        const results = new DOMParser().parseFromString(await response.text(), 'text/html').body.children;
-        show([...results], 'none');
+        show(await fetchResults(command.dataset.url, term, signal), 'none');
       } catch {
         if (signal.aborted) return;
         show([], 'failed');
@@ -193,23 +213,22 @@
     });
     list.addEventListener('click', ({ target }) => {
       const item = target.closest('[role="option"]');
-      if (!item || !key) return;
+      if (!item) return;
       if (item.matches('button')) {
-        store(key, '[]');
+        recent.clear();
         return showStart();
       }
       const text = (name) => $(name, item)?.textContent ?? '';
-      const link = item.getAttribute('href');
-      const entry = { title: text('.command-title'), description: text('.command-description'), link };
-      store(key, JSON.stringify([entry, ...recent().filter((other) => other.link !== link)].slice(0, 8)));
+      recent.add({ title: text('.command-title'), description: text('.command-description'), link: item.getAttribute('href') });
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const isShortcut = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey;
+      if (!isShortcut) return;
       event.preventDefault();
       if (!$('dialog[open]')) command.showModal();
     });
     showStart();
-  }
+  };
 
   // Actions that ask first. The form is fetched into a dialog and checked by the server; only a valid one is sent,
   // as an ordinary form, so the browser shows whatever the action answers. Without the header the answer is not a
@@ -219,7 +238,7 @@
   const focusFirst = (dialog) =>
     ($('[aria-invalid="true"]', dialog) ?? $('form :is(input:not([type="hidden"]), select, textarea)', dialog))?.focus();
 
-  document.addEventListener('click', async (event) => {
+  const openActionDialog = async (event) => {
     const link = event.target.closest('a[data-action-dialog]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
     event.preventDefault();
@@ -239,9 +258,9 @@
     } finally {
       link.ariaBusy = null;
     }
-  });
+  };
 
-  document.addEventListener('submit', async (event) => {
+  const sendActionDialog = async (event) => {
     const form = event.target;
     // Not `form.id`, because a field may be called "id". The same goes for the filters.
     if (form !== $('#action-dialog-form')) return;
@@ -267,54 +286,62 @@
     }
     HTMLFormElement.prototype.submit.call(form);
     dialog.close();
-  });
+  };
+  const setUpActionDialogs = () => {
+    document.addEventListener('click', openActionDialog);
+    document.addEventListener('submit', sendActionDialog);
+  };
 
-  // Filters: what filters nothing stays out of the address
-  document.addEventListener('formdata', ({ target, formData }) => {
-    if (target !== $('#changelist-filter-form')) return;
-    for (const field of $$('.filter-fields [name]', target)) {
-      const { idle } = field.dataset;
-      if (idle === undefined ? !field.value : Number(field.value) === Number(idle)) formData.delete(field.name);
-    }
-  });
-  document.addEventListener('input', ({ target }) => {
-    if (!target.matches('.filter-fields input[type="range"]')) return;
-    // The two ends of a range push each other.
-    const [from, to] = $$('input[type="range"]', target.closest('.filter-fields'));
-    if (Number(from.value) > Number(to.value)) {
-      const other = target === from ? to : from;
-      other.value = target.value;
-      other.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    $(`output[for="${CSS.escape(target.id)}"]`).value = target.value;
-  });
-  document.addEventListener('change', ({ target }) => {
-    const dropdown = target.closest('.dropdown-checkboxes');
-    if (!dropdown) return;
-    const summary = $('summary > span', dropdown);
-    const chosen = $$('input:checked', dropdown).map((input) => input.parentElement.textContent.trim());
-    summary.textContent = chosen.join(', ') || summary.dataset.empty;
-  });
+  const setUpFilters = () => {
+    // What filters nothing stays out of the address.
+    document.addEventListener('formdata', ({ target, formData }) => {
+      if (target !== $('#changelist-filter-form')) return;
+      for (const field of $$('.filter-fields [name]', target)) {
+        const { idle } = field.dataset;
+        if (idle === undefined ? !field.value : Number(field.value) === Number(idle)) formData.delete(field.name);
+      }
+    });
+    document.addEventListener('input', ({ target }) => {
+      if (!target.matches('.filter-fields input[type="range"]')) return;
+      // The two ends of a range push each other.
+      const [from, to] = $$('input[type="range"]', target.closest('.filter-fields'));
+      if (Number(from.value) > Number(to.value)) {
+        const other = target === from ? to : from;
+        other.value = target.value;
+        other.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      $(`output[for="${CSS.escape(target.id)}"]`).value = target.value;
+    });
+    document.addEventListener('change', ({ target }) => {
+      const dropdown = target.closest('.dropdown-checkboxes');
+      if (!dropdown) return;
+      const summary = $('summary > span', dropdown);
+      const chosen = $$('input:checked', dropdown).map((input) => input.parentElement.textContent.trim());
+      summary.textContent = chosen.join(', ') || summary.dataset.empty;
+    });
+  };
 
   // Tabs: the open one is part of the address, so a link or the way back leads to it.
-  document.addEventListener('click', (event) => {
-    const tab = event.target.closest('ot-tabs > [role="tablist"] > [role="tab"]');
-    if (tab) history.replaceState(history.state, '', `#${tab.getAttribute('aria-controls')}`);
-  });
-  const linked = () => {
-    try {
-      return document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    } catch {
-      return null; // Such as "#100%"
+  const setUpTabs = () => {
+    document.addEventListener('click', (event) => {
+      const tab = event.target.closest('ot-tabs > [role="tablist"] > [role="tab"]');
+      if (tab) history.replaceState(history.state, '', `#${tab.getAttribute('aria-controls')}`);
+    });
+    const linked = () => {
+      try {
+        return document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      } catch {
+        return null; // Such as "#100%"
+      }
+    };
+    const panel = linked();
+    if (panel && panel.matches('ot-tabs > [role="tabpanel"]') && !$('.errornote')) {
+      // Oat's script starts later and shows the panel of the selected tab.
+      for (const tab of $$(':scope > [role="tablist"] > [role="tab"]', panel.parentElement)) {
+        tab.setAttribute('aria-selected', String(tab.getAttribute('aria-controls') === panel.id));
+      }
     }
   };
-  const panel = linked();
-  if (panel && panel.matches('ot-tabs > [role="tabpanel"]') && !$('.errornote')) {
-    // Oat's script starts later and shows the panel of the selected tab.
-    for (const tab of $$(':scope > [role="tablist"] > [role="tab"]', panel.parentElement)) {
-      tab.setAttribute('aria-selected', String(tab.getAttribute('aria-controls') === panel.id));
-    }
-  }
 
   // Select2 tells only jQuery about a change.
   const onChange = (form, callback) => {
@@ -325,8 +352,9 @@
 
   // Forms: a warning before changes are lost. Django's scripts send change events while the page loads, so the
   // contents are compared instead. After a mistake they are not saved in any case.
-  const guarded = $('form[data-warn-unsaved]');
-  if (guarded) {
+  const setUpUnsavedWarning = () => {
+    const guarded = $('form[data-warn-unsaved]');
+    if (!guarded) return;
     const contents = () => {
       const lists = $$('.selector select', guarded).map((select) => select.name);
       return JSON.stringify([
@@ -343,54 +371,57 @@
     addEventListener('beforeunload', (event) => {
       if (!isSaving && contents() !== before) event.preventDefault();
     });
-  }
+  };
 
-  // Forms: fields that depend on others. The expressions are read by the server.
-  const conditional = $('form[data-conditions]');
-  if (conditional) {
-    const valueOf = (name) => {
-      const field = conditional.elements.namedItem(name);
-      if (field instanceof RadioNodeList) {
-        const inputs = [...field];
-        return inputs.some((input) => input.type === 'radio')
-          ? field.value
-          : inputs
-              .filter((input) => (input.type === 'checkbox' ? input.checked : input.value))
-              .map((input) => input.value);
-      }
-      if (field.type === 'checkbox') return field.checked;
-      return field.multiple ? [...field.selectedOptions].map((option) => option.value) : field.value;
+  // Conditions of fields. The server reads the expressions and sends lists: `['==', ['field', 'a'], ['value', 1]]`
+  const valueOf = (field) => {
+    if (field instanceof RadioNodeList) {
+      const inputs = [...field];
+      if (inputs.some((input) => input.type === 'radio')) return field.value;
+      return inputs
+        .filter((input) => (input.type === 'checkbox' ? input.checked : input.value))
+        .map((input) => input.value);
+    }
+    if (field.type === 'checkbox') return field.checked;
+    return field.multiple ? [...field.selectedOptions].map((option) => option.value) : field.value;
+  };
+  const areNumbers = (a, b) => [a, b].every((value) => value !== '' && !Number.isNaN(Number(value)));
+  const isEqual = (a, b) => {
+    if (Array.isArray(a)) return a.includes(String(b));
+    return String(a) === String(b) || (areNumbers(a, b) && Number(a) === Number(b));
+  };
+  const isLess = (a, b) => {
+    if (a === '' || b === '') return false;
+    return areNumbers(a, b) ? Number(a) < Number(b) : String(a) < String(b);
+  };
+  const COMPARISONS = {
+    '==': isEqual,
+    '!=': (a, b) => !isEqual(a, b),
+    '<': isLess,
+    '>': (a, b) => isLess(b, a),
+    '<=': (a, b) => isEqual(a, b) || isLess(a, b),
+    '>=': (a, b) => isEqual(a, b) || isLess(b, a),
+  };
+  const evaluate = ([kind, ...parts], form) => {
+    if (kind === 'value') return parts[0] ?? '';
+    if (kind === 'field') return valueOf(form.elements.namedItem(parts[0]));
+    const isTrue = (part) => {
+      const value = evaluate(part, form);
+      return Array.isArray(value) ? value.length > 0 : Boolean(value);
     };
-    const areNumbers = (a, b) => [a, b].every((value) => value !== '' && !Number.isNaN(Number(value)));
-    const isEqual = (a, b) => {
-      if (Array.isArray(a)) return a.includes(String(b));
-      return String(a) === String(b) || (areNumbers(a, b) && Number(a) === Number(b));
-    };
-    const isLess = (a, b) => {
-      if (a === '' || b === '') return false;
-      return areNumbers(a, b) ? Number(a) < Number(b) : String(a) < String(b);
-    };
-    const evaluate = ([kind, ...parts]) => {
-      if (kind === 'value') return parts[0] ?? '';
-      if (kind === 'field') return valueOf(parts[0]);
-      const isTrue = (part) => {
-        const value = evaluate(part);
-        return Array.isArray(value) ? value.length > 0 : Boolean(value);
-      };
-      if (kind === '!') return !isTrue(parts[0]);
-      if (kind === '&&') return isTrue(parts[0]) && isTrue(parts[1]);
-      if (kind === '||') return isTrue(parts[0]) || isTrue(parts[1]);
-      const [a, b] = parts.map(evaluate);
-      if (kind === '==') return isEqual(a, b);
-      if (kind === '!=') return !isEqual(a, b);
-      if (kind === '<') return isLess(a, b);
-      if (kind === '>') return isLess(b, a);
-      return isEqual(a, b) || (kind === '<=' ? isLess(a, b) : isLess(b, a));
-    };
-    const fieldsOf = ([kind, ...parts]) => {
-      if (kind === 'field') return parts;
-      return kind === 'value' ? [] : parts.flatMap(fieldsOf);
-    };
+    if (kind === '!') return !isTrue(parts[0]);
+    if (kind === '&&') return isTrue(parts[0]) && isTrue(parts[1]);
+    if (kind === '||') return isTrue(parts[0]) || isTrue(parts[1]);
+    return COMPARISONS[kind](evaluate(parts[0], form), evaluate(parts[1], form));
+  };
+  const fieldsOf = ([kind, ...parts]) => {
+    if (kind === 'field') return parts;
+    return kind === 'value' ? [] : parts.flatMap(fieldsOf);
+  };
+
+  const setUpConditionalFields = () => {
+    const conditional = $('form[data-conditions]');
+    if (!conditional) return;
     const rules = Object.entries(JSON.parse(conditional.dataset.conditions)).flatMap(([name, condition]) => {
       // A field that is read-only for this user has no value here. Then nothing is hidden.
       if (!fieldsOf(condition).every((field) => conditional.elements.namedItem(field))) return [];
@@ -399,42 +430,47 @@
       return (boxes.length ? boxes : rows).map((row) => ({ row, condition }));
     });
     const update = () => {
-      for (const { row, condition } of rules) row.hidden = !evaluate(condition) && !$('.error', row);
+      for (const { row, condition } of rules) row.hidden = !evaluate(condition, conditional) && !$('.error', row);
     };
     update();
     onChange(conditional, update);
-  }
+  };
 
   // Lists of values: there is always one field, which new ones are copied from.
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest('.array-add, .array-remove');
-    if (!button) return;
-    const array = button.closest('.array');
-    const items = $$('.array-item', array);
-    const fieldOf = (item) => $('input, select, textarea', item);
-    if (button.matches('.array-add')) {
-      const item = items.at(-1).cloneNode(true);
-      fieldOf(item).removeAttribute('id');
-      fieldOf(item).value = '';
-      items.at(-1).after(item);
-      fieldOf(item).focus();
-    } else {
-      const item = button.closest('.array-item');
-      const next = items[items.indexOf(item) + 1] || items[items.indexOf(item) - 1];
-      if (next) item.remove();
-      else fieldOf(item).value = '';
-      fieldOf(next || item).focus();
-    }
-    array.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  const setUpValueLists = () => {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.array-add, .array-remove');
+      if (!button) return;
+      const array = button.closest('.array');
+      const items = $$('.array-item', array);
+      const fieldOf = (item) => $('input, select, textarea', item);
+      if (button.matches('.array-add')) {
+        const item = items.at(-1).cloneNode(true);
+        fieldOf(item).removeAttribute('id');
+        fieldOf(item).value = '';
+        items.at(-1).after(item);
+        fieldOf(item).focus();
+      } else {
+        const item = button.closest('.array-item');
+        const next = items[items.indexOf(item) + 1] || items[items.indexOf(item) - 1];
+        if (next) item.remove();
+        else fieldOf(item).value = '';
+        fieldOf(next || item).focus();
+      }
+      array.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
 
   // A colour that is chosen takes the place of "no colour".
-  document.addEventListener('input', ({ target }) => {
-    if (target.matches('.color-field > [type="color"]')) $('[type="checkbox"]', target.parentElement).checked = false;
-  });
+  const setUpColourFields = () => {
+    document.addEventListener('input', ({ target }) => {
+      if (target.matches('.color-field > [type="color"]')) $('[type="checkbox"]', target.parentElement).checked = false;
+    });
+  };
 
   // Text areas that grow, in browsers whose CSS cannot do it
-  if (!CSS.supports('field-sizing', 'content')) {
+  const setUpGrowingTextAreas = () => {
+    if (CSS.supports('field-sizing', 'content')) return;
     const grow = (area) => {
       if (!area.offsetParent) return;
       area.style.height = 'auto';
@@ -442,29 +478,30 @@
     };
     document.addEventListener('input', ({ target }) => target.matches('[data-autogrow]') && grow(target));
     addEventListener('load', () => $$('[data-autogrow]').forEach(grow));
-  }
+  };
 
-  // Sections below a row
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-row-sections]');
-    if (!button) return;
-    const sections = document.getElementById(button.dataset.rowSections);
-    sections.hidden = !sections.hidden;
-    button.setAttribute('aria-expanded', String(!sections.hidden));
-  });
+  const setUpRowSections = () => {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-row-sections]');
+      if (!button) return;
+      const sections = document.getElementById(button.dataset.rowSections);
+      sections.hidden = !sections.hidden;
+      button.setAttribute('aria-expanded', String(!sections.hidden));
+    });
+  };
 
-  // Objects of a stacked inline
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest('.inline-related > h3 > .fold');
-    if (!button) return;
-    const fields = $(':scope > .inline-fields', button.closest('.inline-related'));
-    fields.hidden = !fields.hidden;
-    button.setAttribute('aria-expanded', String(!fields.hidden));
-  });
+  const setUpStackedInlines = () => {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.inline-related > h3 > .fold');
+      if (!button) return;
+      const fields = $(':scope > .inline-fields', button.closest('.inline-related'));
+      fields.hidden = !fields.hidden;
+      button.setAttribute('aria-expanded', String(!fields.hidden));
+    });
+  };
 
-  // Order of rows, in lists and inlines: drag the handle, or use the arrow keys on it. The numbers are saved with
-  // the form.
-  for (const ordered of $$('[data-ordering-field]')) {
+  // Order of rows, in lists and inlines: drag the handle, or use the arrow keys on it. The form saves the numbers.
+  const setUpRowOrder = (ordered) => {
     const rowOf = (element) => element.closest('tr, .inline-related');
     const rows = () => $$('.drag-handle', ordered).map(rowOf);
     const numberOf = (row) => $(`[name$="-${CSS.escape(ordered.dataset.orderingField)}"]`, row);
@@ -534,7 +571,7 @@
       document.addEventListener('pointerup', stop, { once: true });
       document.addEventListener('pointercancel', stop, { once: true });
     });
-  }
+  };
 
   // What Django's scripts build. Select2 does not take over the name of its field.
   const makeAccessible = () => {
@@ -553,9 +590,11 @@
       if (box.scrollWidth > box.clientWidth && !$('a, button, input, select, textarea', box)) box.tabIndex = 0;
     }
   };
-  addEventListener('load', makeAccessible); // The dual lists are built on `load`,
-  document.addEventListener('DOMContentLoaded', () => window.django?.jQuery?.(makeAccessible)); // Select2 when jQuery is ready.
-  document.addEventListener('formset:added', () => setTimeout(makeAccessible));
+  const keepAccessible = () => {
+    addEventListener('load', makeAccessible); // The dual lists are built on `load`,
+    document.addEventListener('DOMContentLoaded', () => window.django?.jQuery?.(makeAccessible)); // Select2 when jQuery is ready.
+    document.addEventListener('formset:added', () => setTimeout(makeAccessible));
+  };
 
   // Charts. Chart.js is large, so only a page with a chart loads it.
   const load = (src) =>
@@ -595,7 +634,20 @@
     pointHoverBorderColor: ({ dataset }) => dataset.borderColor,
   };
   const BAR = { maxBarThickness: 24, borderSkipped: 'start' };
-  const drawChart = (canvas) => {
+  const withLook = (dataset, index, type) => {
+    const { backgroundColor, borderColor, fill } = dataset;
+    const color = borderColor ?? backgroundColor ?? (index < 8 ? `var(--chart-${index + 1})` : 'var(--muted-foreground)');
+    const isLine = (dataset.type ?? type) === 'line';
+    const surface = backgroundColor ?? (isLine && fill ? `color-mix(in srgb, ${color} 10%, transparent)` : color);
+    return {
+      ...(isLine ? LINE : BAR),
+      hoverBackgroundColor: surface,
+      ...dataset,
+      borderColor: color,
+      backgroundColor: surface,
+    };
+  };
+  const configOf = (canvas) => {
     const { type } = canvas.dataset;
     const { labels, datasets } = JSON.parse(canvas.dataset.chart);
     const options = JSON.parse(canvas.dataset.options);
@@ -610,24 +662,12 @@
     const quiet = { color: 'var(--muted-foreground)' };
     const line = { color: 'var(--border)' };
     const rtl = root.dir === 'rtl';
-    const config = {
+    return {
       type,
       plugins: type === 'line' ? [crosshair] : [],
       data: {
         labels,
-        datasets: datasets.map((dataset, index) => {
-          const { backgroundColor, borderColor, fill } = dataset;
-          const color = borderColor ?? backgroundColor ?? (index < 8 ? `var(--chart-${index + 1})` : 'var(--muted-foreground)');
-          const isLine = (dataset.type ?? type) === 'line';
-          const surface = backgroundColor ?? (isLine && fill ? `color-mix(in srgb, ${color} 10%, transparent)` : color);
-          return {
-            ...(isLine ? LINE : BAR),
-            hoverBackgroundColor: surface,
-            ...dataset,
-            borderColor: color,
-            backgroundColor: surface,
-          };
-        }),
+        datasets: datasets.map((dataset, index) => withLook(dataset, index, type)),
       },
       options: {
         responsive: true,
@@ -657,7 +697,12 @@
         },
         scales: {
           ...options.scales,
-          x: axis('x', { display: setting('displayXAxis') ?? true, grid: { display: false }, border: line, ticks: { maxTicksLimit: setting('maxTicksXLimit') } }),
+          x: axis('x', {
+            display: setting('displayXAxis') ?? true,
+            grid: { display: false },
+            border: line,
+            ticks: { maxTicksLimit: setting('maxTicksXLimit') },
+          }),
           y: axis('y', {
             display: setting('displayYAxis') ?? true,
             grid: line,
@@ -674,9 +719,11 @@
         },
       },
     };
+  };
+  const drawChart = (canvas) => {
     const probe = canvas.parentElement.appendChild(document.createElement('span'));
     probe.style.transition = 'none'; // Otherwise the colour is still the one before.
-    const chart = new Chart(canvas, inColours(config, probe));
+    const chart = new Chart(canvas, inColours(configOf(canvas), probe));
     probe.remove();
     canvas.dataset.drawn = 'true';
     return Object.assign(canvas, { chart }).chart;
@@ -694,13 +741,32 @@
     });
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    // Sizes from Python. A `style` attribute would need a weaker policy.
+  // Sizes from Python. A `style` attribute would need a weaker policy.
+  const setSizes = () => {
     for (const element of $$('[data-max-height]')) element.style.maxHeight = `${Number(element.dataset.maxHeight)}px`;
     for (const element of $$('[data-width]')) element.style.width = `${Number(element.dataset.width)}px`;
     for (const element of $$('[data-height]')) element.style.height = `${Number(element.dataset.height)}px`;
-    drawCharts();
+  };
 
+  setUpThemeChoice();
+  setUpSidebar();
+  setUpDialogs();
+  setUpCommandSearch();
+  setUpActionDialogs();
+  setUpFilters();
+  setUpTabs();
+  setUpUnsavedWarning();
+  setUpConditionalFields();
+  setUpValueLists();
+  setUpColourFields();
+  setUpGrowingTextAreas();
+  setUpRowSections();
+  setUpStackedInlines();
+  $$('[data-ordering-field]').forEach(setUpRowOrder);
+  keepAccessible();
+  document.addEventListener('DOMContentLoaded', () => {
+    setSizes();
+    drawCharts();
     // Transitions start with the first change by the user, not while the page is set up.
     requestAnimationFrame(() => requestAnimationFrame(() => root.toggleAttribute('data-ready', true)));
   });
