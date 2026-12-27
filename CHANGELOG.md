@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), the versions
 [Semantic Versioning](https://semver.org/). Only a major version changes what the
 [public interface](https://github.com/Uno-Takashi/django-oat-admin/blob/main/specs/001-oat-admin-theme/contracts/public-api.md) promises.
 
+## Unreleased
+
+- A dark page is printed with dark text on white, also its charts. Filled buttons, badges and checked boxes are printed too
+- In the contrast themes of a system ("forced colours"), the current entry of the menu, the current tab and the number of
+  the current page can be told
+- Light and Dark work in a browser that refuses to store the choice. It then lasts until the next page
+
 ## 1.0.1 (2026-12-26)
 
 - With reduced motion, the menu on phones appears at once. In Safari it could take up to a second

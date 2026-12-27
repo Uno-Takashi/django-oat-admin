@@ -1,0 +1,25 @@
+/* Paper, and the contrast themes of a system, in which a browser takes away backgrounds and shadows. */
+@media print {
+  /* Browsers print a background only if the page asks for that. */
+  :is(button, .button, .badge, .brand-icon, .avatar, input) {
+    print-color-adjust: exact;
+  }
+  /* The script turns a dark page light at the last moment. */
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  #nav-sidebar a[aria-current="page"] {
+    border-inline-start: 0.25rem solid Highlight;
+  }
+  :is(.page-tabs, [role="tablist"]) > :is([aria-current="page"], [aria-selected="true"]),
+  .paginator [aria-current="page"] {
+    color: HighlightText !important;
+    background-color: Highlight !important;
+    forced-color-adjust: none;
+  }
+}

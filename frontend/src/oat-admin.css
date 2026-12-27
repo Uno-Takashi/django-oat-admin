@@ -12,4 +12,5 @@
 @import "./pages.css" layer(admin);
 @import "./components.css" layer(admin);
 @import "./bridge.css" layer(admin);
+@import "./media.css" layer(admin);
 @import "./select2.css";
