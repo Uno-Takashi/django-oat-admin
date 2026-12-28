@@ -126,6 +126,8 @@
 }
 
 .table {
+  /* Otherwise hidden text in a cell does not scroll with the table and widens the page. */
+  position: relative;
   min-inline-size: 0;
 
   > table {
