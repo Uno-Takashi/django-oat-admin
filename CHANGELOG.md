@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), the versions
 [Semantic Versioning](https://semver.org/). Only a major version changes what the
 [public interface](https://github.com/Uno-Takashi/django-oat-admin/blob/main/specs/001-oat-admin-theme/contracts/public-api.md) promises.
 
-## Unreleased
+## 1.0.3 (2026-12-28)
 
 - An action with the permission `add` no longer fails on a row, on a form or next to Save
 - A `TableSection` is left out for users who may not view the related objects. The class method `has_permission` of a
