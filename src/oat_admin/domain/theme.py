@@ -6,11 +6,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ._palettes import PALETTES
-from .colors import css_color, text_color
+from .colors import NUMBER, css_color, text_color
 from .errors import ThemeError
 
+PARTS = ("primary", "base")
+
 _TOKEN = re.compile(r"[a-z][a-z0-9-]*\Z")
-_LENGTH = re.compile(r"(?:0|\d*\.?\d+(?:px|rem|em))\Z")
+_LENGTH = re.compile(rf"(?:0|{NUMBER}(?:px|rem|em))\Z")
 
 # Which step of a scale becomes which token; `None` is white.
 _BASE_LIGHT = {
@@ -96,10 +98,14 @@ def build_theme(
 
 
 def _clean_scale(scale: Mapping[object, object] | None) -> dict[str, str]:
+    if not isinstance(scale or {}, Mapping):
+        raise ThemeError(f"COLORS needs a dictionary of steps and colours for each part, not {scale!r}.")
     return {str(step): css_color(color) for step, color in (scale or {}).items()}
 
 
 def _clean_tokens(tokens: Mapping[str, object] | None) -> dict[str, str]:
+    if not isinstance(tokens or {}, Mapping):
+        raise ThemeError(f"TOKENS needs a dictionary for each mode, not {tokens!r}.")
     clean = {}
     for name, value in (tokens or {}).items():
         token = name.removeprefix("--")

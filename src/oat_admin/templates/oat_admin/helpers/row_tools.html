@@ -1,7 +1,7 @@
 {% load i18n oat_admin %}
 <td class="row-tools">
   <div>
-    {% if cl.oat.draggable %}{% include "oat_admin/helpers/drag_handle.html" %}{% endif %}
+    {% if movable %}{% include "oat_admin/helpers/drag_handle.html" %}{% endif %}
     {% if cl.oat.sections %}<button type="button" class="ghost icon small" data-row-sections="row-{{ row }}-sections" aria-controls="row-{{ row }}-sections" aria-expanded="false" aria-label="{% translate 'Details' %}: {{ object|object_text }}">{% icon "chevron-right" %}</button>{% endif %}
   </div>
 </td>
