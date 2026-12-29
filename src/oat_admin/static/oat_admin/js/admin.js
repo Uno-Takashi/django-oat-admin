@@ -12,6 +12,13 @@
       // Storage may be unavailable; nothing depends on it.
     }
   };
+  // For everything that measures the page. Safari does not wait for the stylesheets before it runs this script.
+  const styled = Promise.race([
+    new Promise((resolve) => addEventListener('load', resolve)), // Also when one is switched off
+    Promise.all(
+      $$('link[rel="stylesheet"]').map((link) => link.sheet ?? new Promise((resolve) => link.addEventListener('load', resolve))),
+    ),
+  ]);
 
   const setUpThemeChoice = () => {
     const markThemeChoice = () => {
@@ -28,6 +35,56 @@
     });
     document.addEventListener('oat-admin:themechange', markThemeChoice);
     markThemeChoice();
+  };
+
+  // Menus. Oat opens them and moves the focus from item to item.
+  const setUpMenus = () => {
+    const isMenu = (element) => element.matches('ot-dropdown > [popover]');
+    let listening;
+    // The browser may show it once before the event `toggle`, with which Oat gives it its place.
+    document.addEventListener(
+      'beforetoggle',
+      ({ target: menu, newState }) => {
+        if (!isMenu(menu)) return;
+        listening?.abort();
+        if (newState === 'open') menu.style.opacity = 0;
+      },
+      true, // These events do not bubble.
+    );
+    document.addEventListener(
+      'toggle',
+      ({ target: menu, newState }) => {
+        if (!isMenu(menu) || newState !== 'open') return;
+        menu.style.opacity = '';
+        listening = new AbortController();
+        // Pressing what cannot have the focus gives it to an element around it. In Safari these are links and buttons too.
+        const leave = ({ target }) => {
+          if (!menu.parentElement.contains(target) && !target.contains(menu)) menu.hidePopover();
+        };
+        document.addEventListener('focusin', leave, { signal: listening.signal });
+      },
+      true,
+    );
+    document.addEventListener('keydown', ({ key, target }) => {
+      const menu = key === 'Tab' && target.closest('ot-dropdown > [popover]');
+      if (!menu) return;
+      // The browser then goes on from the button.
+      menu.hidePopover();
+      $(':scope > [popovertarget]', menu.parentElement).focus();
+    });
+  };
+
+  // Oat's menus and tabs also take the arrow keys that belong to the browser, such as Alt with an arrow for "back".
+  const keepKeysOfBrowser = () => {
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        const isOats = event.target.closest('ot-dropdown > [popover], ot-tabs > [role="tablist"]');
+        const isArrow = event.key.startsWith('Arrow') && (event.altKey || event.ctrlKey || event.metaKey);
+        if (isOats && isArrow) event.stopPropagation();
+      },
+      true,
+    );
   };
 
   const setUpNavigationFilter = (sidebar) => {
@@ -55,10 +112,13 @@
     if (!layout) return;
     const narrow = matchMedia('(width <= 768px)');
     const toggle = $('#toggle-nav-sidebar');
+    const drawer = $('#sidebar', layout);
+    drawer.tabIndex = -1;
     const setUp = () => layout.toggleAttribute('data-sidebar-open', !narrow.matches && root.dataset.sidebar === 'closed');
     const follow = () => {
       const state = layout.hasAttribute('data-sidebar-open') === narrow.matches ? 'open' : 'closed';
       toggle?.setAttribute('aria-expanded', String(state === 'open'));
+      if (narrow.matches && state === 'open') drawer.focus();
       if (narrow.matches || root.dataset.sidebar === state) return;
       root.dataset.sidebar = state;
       store('oat-admin.sidebar', state);
@@ -67,8 +127,12 @@
     narrow.addEventListener('change', setUp);
     new MutationObserver(follow).observe(layout, { attributeFilter: ['data-sidebar-open'] });
     follow();
+    // The page behind the drawer is covered. A dialog is above both.
+    document.addEventListener('focusin', ({ target }) => {
+      if (narrow.matches && !target.closest('#sidebar, #toggle-nav-sidebar, dialog')) layout.removeAttribute('data-sidebar-open');
+    });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && narrow.matches && layout.hasAttribute('data-sidebar-open')) {
+      if (event.key === 'Escape' && narrow.matches && layout.hasAttribute('data-sidebar-open') && !$('dialog[open]')) {
         layout.removeAttribute('data-sidebar-open');
         toggle?.focus();
       }
@@ -76,7 +140,9 @@
 
     const sidebar = $('#nav-sidebar');
     const current = $('[aria-current="page"]', sidebar);
-    if (current) sidebar.scrollTop = current.offsetTop - sidebar.offsetTop - sidebar.clientHeight / 2;
+    styled.then(() => {
+      if (current) sidebar.scrollTop = current.offsetTop - sidebar.offsetTop - sidebar.clientHeight / 2;
+    });
     setUpNavigationFilter(sidebar);
   };
 
@@ -194,7 +260,7 @@
       update();
     });
     input.addEventListener('keydown', (event) => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return; // Safari ends the input of Japanese before this event.
       if (event.key === 'Enter') {
         const item = chosen();
         if (isWaiting) opensFirst = true;
@@ -280,6 +346,7 @@
       // The ordinary form shows what is wrong.
     }
     dialog.ariaBusy = null;
+    if (!dialog.open) return; // Closed in the meantime
     if (answer?.headers.get(HEADER) === 'invalid') {
       form.replaceChildren(...$('form', parse(await answer.text())).childNodes);
       return focusFirst(dialog);
@@ -334,7 +401,7 @@
     });
   };
 
-  // Tabs: the open one is part of the address, so a link or the way back leads to it.
+  // Tabs: the open one is part of the address, so a link or the way back leads to it. Other apps have tabs of their own.
   const setUpTabs = () => {
     document.addEventListener('click', (event) => {
       const tab = event.target.closest('ot-tabs > [role="tablist"] > [role="tab"]');
@@ -369,7 +436,7 @@
     const guarded = $('form[data-warn-unsaved]');
     if (!guarded) return;
     const contents = () => {
-      const lists = $$('.selector select', guarded).map((select) => select.name);
+      const lists = $$('.selector select, .actions select', guarded).map((select) => select.name);
       return JSON.stringify([
         [...new FormData(guarded)].filter(([name]) => !lists.includes(name)).map(([name, value]) => [name, value.name ?? value]),
         $$('.selector-chosen option', guarded).map((option) => option.value),
@@ -377,30 +444,64 @@
     };
     let before = null;
     let isSaving = false;
-    addEventListener('load', () => {
-      if (!$('.errornote', guarded)) before = contents();
+    let isChanged = Boolean($('.errornote', guarded));
+    guarded.addEventListener('input', (event) => {
+      if (before === null && event.isTrusted) isChanged = true; // While the page still loads
     });
-    guarded.addEventListener('submit', () => (isSaving = true));
+    addEventListener('load', () => {
+      if (!isChanged) before = contents();
+    });
+    // The button for the actions above the form does not save it.
+    guarded.addEventListener('submit', ({ submitter }) => (isSaving = submitter?.name !== 'index'));
     addEventListener('beforeunload', (event) => {
-      if (!isSaving && contents() !== before) event.preventDefault();
+      if (!isSaving && (before === null ? isChanged : contents() !== before)) event.preventDefault();
     });
   };
 
+  // A date and its time are two fields.
+  const partsOf = (form, name) => [0, 1].map((index) => form.elements.namedItem(`${name}_${index}`)).filter(Boolean);
+  const storedFile = (form, name) => {
+    const box = form.elements.namedItem(name).closest('.file-upload'); // Only around the widget of the admin
+    const link = box && $('p > a', box);
+    return link && !form.elements.namedItem(`${name}-clear`)?.checked ? link.textContent : '';
+  };
+
+  // Fields for yes and no may be lists. Django sends their values in several forms.
+  const LOGICAL = new Map([['true', true], ['True', true], ['false', false], ['False', false], ['unknown', ''], ['', '']]);
+  const asLogical = (value, choices) => {
+    const isLogical = choices.every((choice) => LOGICAL.has(choice)) && choices.some((choice) => LOGICAL.get(choice));
+    return isLogical ? LOGICAL.get(value) : value;
+  };
+  const valuesOf = (inputs) => inputs.map((input) => input.value);
+
   // Conditions of fields. The server reads the expressions and sends lists: `['==', ['field', 'a'], ['value', 1]]`
-  const valueOf = (field) => {
-    if (field instanceof RadioNodeList) {
-      const inputs = [...field];
-      if (inputs.some((input) => input.type === 'radio')) return field.value;
-      return inputs
-        .filter((input) => (input.type === 'checkbox' ? input.checked : input.value))
-        .map((input) => input.value);
+  const valueOf = (form, name) => {
+    const field = form.elements.namedItem(name);
+    if (!field) return partsOf(form, name).map((part) => part.value).filter(Boolean).join(' ');
+    const isGroup = field instanceof RadioNodeList;
+    const inputs = isGroup ? [...field] : [field];
+    if (inputs.some((input) => input.type === 'radio')) {
+      return asLogical(inputs.find((input) => input.checked)?.value ?? '', valuesOf(inputs));
+    }
+    // A group may have only one box. Its choices are numbered.
+    if (isGroup || (field.type === 'checkbox' && field.id.endsWith(`${name}_0`))) {
+      return valuesOf(inputs.filter((input) => (input.type === 'checkbox' ? input.checked : input.value)));
     }
     if (field.type === 'checkbox') return field.checked;
-    return field.multiple ? [...field.selectedOptions].map((option) => option.value) : field.value;
+    if (field.type === 'file') return field.value || storedFile(form, name);
+    if (field.multiple) {
+      const isChosen = field.closest('.selector-chosen'); // Everything in this list counts.
+      return valuesOf([...(isChosen ? field.options : field.selectedOptions)]);
+    }
+    if (field.options) return asLogical(field.value, valuesOf([...field.options]));
+    return form.elements.namedItem(`${name}-none`)?.checked ? '' : field.value; // A colour cannot be empty.
   };
+  const isTrue = (value) => (Array.isArray(value) ? value.length > 0 : Boolean(value));
   const areNumbers = (a, b) => [a, b].every((value) => value !== '' && !Number.isNaN(Number(value)));
   const isEqual = (a, b) => {
     if (Array.isArray(a)) return a.includes(String(b));
+    if (typeof a === 'boolean' && typeof b === 'string' && String(a) === b.toLowerCase()) return true;
+    if (Array.isArray(b) || (typeof b === 'boolean' && typeof a !== 'boolean')) return isEqual(b, a);
     return String(a) === String(b) || (areNumbers(a, b) && Number(a) === Number(b));
   };
   const isLess = (a, b) => {
@@ -417,14 +518,11 @@
   };
   const evaluate = ([kind, ...parts], form) => {
     if (kind === 'value') return parts[0] ?? '';
-    if (kind === 'field') return valueOf(form.elements.namedItem(parts[0]));
-    const isTrue = (part) => {
-      const value = evaluate(part, form);
-      return Array.isArray(value) ? value.length > 0 : Boolean(value);
-    };
-    if (kind === '!') return !isTrue(parts[0]);
-    if (kind === '&&') return isTrue(parts[0]) && isTrue(parts[1]);
-    if (kind === '||') return isTrue(parts[0]) || isTrue(parts[1]);
+    if (kind === 'field') return valueOf(form, parts[0]);
+    const holds = (part) => isTrue(evaluate(part, form));
+    if (kind === '!') return !holds(parts[0]);
+    if (kind === '&&') return holds(parts[0]) && holds(parts[1]);
+    if (kind === '||') return holds(parts[0]) || holds(parts[1]);
     return COMPARISONS[kind](evaluate(parts[0], form), evaluate(parts[1], form));
   };
   const fieldsOf = ([kind, ...parts]) => {
@@ -437,16 +535,19 @@
     if (!conditional) return;
     const rules = Object.entries(JSON.parse(conditional.dataset.conditions)).flatMap(([name, condition]) => {
       // A field that is read-only for this user has no value here. Then nothing is hidden.
-      if (!fieldsOf(condition).every((field) => conditional.elements.namedItem(field))) return [];
+      const isHere = (field) => conditional.elements.namedItem(field) || partsOf(conditional, field).length;
+      if (!fieldsOf(condition).every(isHere)) return [];
       const rows = $$(`.field-${CSS.escape(name)}`, conditional).filter((row) => !row.closest('.inline-group'));
       const boxes = rows.filter((row) => row.matches('.fieldBox'));
       return (boxes.length ? boxes : rows).map((row) => ({ row, condition }));
     });
     const update = () => {
-      for (const { row, condition } of rules) row.hidden = !evaluate(condition, conditional) && !$('.error', row);
+      for (const { row, condition } of rules) row.hidden = !isTrue(evaluate(condition, conditional)) && !$('.error', row);
     };
     update();
     onChange(conditional, update);
+    // The two lists of Django tell nobody when an entry moves.
+    if (rules.length) new MutationObserver(update).observe(conditional, { childList: true, subtree: true });
   };
 
   // Lists of values: there is always one field, which new ones are copied from.
@@ -530,14 +631,20 @@
       while (next && !$('.drag-handle', next)) next = next[step];
       return next;
     };
+    // Rows that this user may not change have no handle, and keep their place between the others.
+    const between = (upper, lower) => {
+      const found = [];
+      for (let next = unit(upper).at(-1).nextElementSibling; next !== unit(lower)[0]; next = next.nextElementSibling) found.push(next);
+      return found;
+    };
     const up = (row) => {
       const above = neighbour(row, 'previousElementSibling');
-      if (above) unit(row).at(-1).after(...unit(above));
+      if (above) unit(row).at(-1).after(...between(above, row), ...unit(above));
       return above;
     };
     const down = (row) => {
       const below = neighbour(row, 'nextElementSibling');
-      if (below) unit(row)[0].before(...unit(below));
+      if (below) unit(row)[0].before(...unit(below), ...between(row, below));
       return below;
     };
     const renumber = () => {
@@ -547,18 +654,29 @@
         if (index && number <= numbers[index - 1]) numbers[index] = numbers[index - 1] + 1;
       });
       if (isDescending) numbers.reverse();
-      inputs.forEach((input, index) => (input.value = numbers[index]));
+      inputs.forEach((input, index) => {
+        if (Number(input.value) === numbers[index] && input.value) return;
+        input.value = numbers[index];
+        input.dispatchEvent(new Event('change', { bubbles: true })); // For the questions about unsaved changes
+      });
     };
 
     // After a mistake the rows come back in their old order, but with the new numbers.
-    if ($('.errornote')) {
+    const sort = () => {
       const number = (row) => (Number(numberOf(row).value) || 0) * (isDescending ? -1 : 1);
-      const sorted = rows().sort((a, b) => number(a) - number(b));
-      const start = document.createComment('');
-      if (sorted.length) unit(rows()[0])[0].before(start);
-      start.after(...sorted.flatMap(unit));
-      start.remove();
-    }
+      const sorted = rows().sort((a, b) => number(a) - number(b)).map(unit);
+      const places = rows().map((row) => {
+        const place = document.createComment('');
+        unit(row)[0].before(place);
+        return place;
+      });
+      places.forEach((place, index) => place.replaceWith(...sorted[index]));
+    };
+    if ($('.errornote')) sort();
+    // The browser may give the fields their numbers back when the user returns to the page.
+    addEventListener('pageshow', () => {
+      if (rows().map(numberOf).some(({ value, defaultValue }) => value !== defaultValue)) sort();
+    });
 
     ordered.addEventListener('keydown', (event) => {
       if (!event.target.matches('.drag-handle') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -586,10 +704,14 @@
     });
   };
 
+  // Django's guide puts another choice of the colour scheme into the block `branding` of the login page.
+  for (const extra of $$('#branding:has(+ .header-tools) .theme-menu')) extra.remove();
+
   // What Django's scripts build. Select2 does not take over the name of its field.
+  const nameOf = (select) => select.ariaLabel ?? select.labels[0]?.textContent.trim();
   const makeAccessible = () => {
     for (const select of $$('select.admin-autocomplete')) {
-      const name = select.ariaLabel ?? select.labels[0]?.textContent.trim();
+      const name = nameOf(select);
       const box = select.nextElementSibling;
       if (!name || !box?.matches('.select2')) continue;
       for (const part of $$('[role="combobox"], [role="textbox"], .select2-search__field', box)) {
@@ -605,25 +727,41 @@
   };
   const keepAccessible = () => {
     addEventListener('load', makeAccessible); // The dual lists are built on `load`,
-    document.addEventListener('DOMContentLoaded', () => window.django?.jQuery?.(makeAccessible)); // Select2 when jQuery is ready.
+    document.addEventListener('DOMContentLoaded', () => {
+      const { jQuery } = window.django ?? {};
+      jQuery?.(makeAccessible); // Select2 when jQuery is ready, and its search field when it opens.
+      jQuery?.(document).on('select2:open', ({ target }) => {
+        const search = $('.select2-container--open .select2-search--dropdown .select2-search__field');
+        if (search) search.ariaLabel = nameOf(target);
+      });
+    });
     document.addEventListener('formset:added', () => setTimeout(makeAccessible));
   };
 
-  // Charts. Chart.js is large, so only a page with a chart loads it.
+  // Charts. Chart.js is large, so only a page with a chart loads it. The answer is false if it does not arrive.
   const load = (src) =>
-    new Promise((resolve, reject) => {
-      const script = Object.assign(document.createElement('script'), { nonce, src, onload: resolve, onerror: reject });
+    new Promise((resolve) => {
+      const script = Object.assign(document.createElement('script'), { nonce, src });
+      for (const type of ['load', 'error']) script.addEventListener(type, () => resolve(type === 'load'));
       document.head.append(script);
     });
   // A canvas knows no variables, so every colour in the options becomes what it is on the page at this moment.
   const inColours = (value, probe) => {
     if (Array.isArray(value)) return value.map((part) => inColours(part, probe));
-    if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    if (isPlain(value)) {
       return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, inColours(part, probe)]));
     }
     if (typeof value !== 'string' || !/^(?:var|color-mix|light-dark)\(/.test(value)) return value;
     probe.style.color = value;
     return getComputedStyle(probe).color;
+  };
+  // Own options win, one by one. The others keep what the theme sets.
+  const isPlain = (value) => Boolean(value) && Object.getPrototypeOf(value) === Object.prototype;
+  const merge = (ours, own) => {
+    if (own === undefined) return ours;
+    if (!isPlain(ours) || !isPlain(own)) return own;
+    const names = Object.keys({ ...ours, ...own });
+    return Object.fromEntries(names.map((name) => [name, name in own ? merge(ours[name], own[name]) : ours[name]]));
   };
   // A line through the points that the tooltip describes
   const crosshair = {
@@ -631,29 +769,43 @@
     beforeDatasetsDraw({ ctx, chartArea: { top, bottom }, options, tooltip }) {
       const [point] = tooltip?.getActiveElements() ?? [];
       if (!point) return;
-      ctx.strokeStyle = options.scales.x.border.color;
+      ctx.strokeStyle = options.plugins.tooltip.borderColor;
       ctx.beginPath();
       ctx.moveTo(point.element.x, top);
       ctx.lineTo(point.element.x, bottom);
       ctx.stroke();
     },
   };
-  const LINE = {
-    borderWidth: 2,
-    borderJoinStyle: 'round',
-    pointRadius: 0,
-    pointHoverRadius: 4,
-    pointHoverBackgroundColor: ({ dataset }) => dataset.borderColor,
-    pointHoverBorderColor: ({ dataset }) => dataset.borderColor,
+  // A line needs two values. One without neighbours is a point.
+  const radiusOf = ({ chart, datasetIndex, dataIndex }) => {
+    const { controller, vScale } = chart.getDatasetMeta(datasetIndex);
+    const isMissing = (index) => !Number.isFinite(controller.getParsed(index)?.[vScale.axis]);
+    return isMissing(dataIndex - 1) && isMissing(dataIndex + 1) ? 3 : 0;
   };
-  const BAR = { maxBarThickness: 24, borderSkipped: 'start' };
+  const colorOf = ({ dataset }) => dataset.borderColor;
+  const ELEMENTS = {
+    line: { borderWidth: 2, borderJoinStyle: 'round' },
+    point: { radius: radiusOf, hoverRadius: 4, hoverBackgroundColor: colorOf, hoverBorderColor: colorOf },
+  };
+  // What the tooltip shows: every value at the place of the nearest one. Series of points may have different places.
+  const findPlace = (chart, event, options, isFinal) => {
+    const [nearest] = Chart.Interaction.modes.nearest(chart, event, options, isFinal);
+    if (!nearest) return [];
+    const placeOf = ({ controller, iScale }, index) => controller.getParsed(index)?.[iScale.axis];
+    const hasValue = ({ controller, vScale }, index) => Number.isFinite(controller.getParsed(index)?.[vScale.axis]);
+    const place = placeOf(chart.getDatasetMeta(nearest.datasetIndex), nearest.index);
+    return chart.getSortedVisibleDatasetMetas().flatMap((meta) =>
+      meta.data.flatMap((element, index) =>
+        placeOf(meta, index) === place && hasValue(meta, index) ? [{ element, datasetIndex: meta.index, index }] : [],
+      ),
+    );
+  };
   const withLook = (dataset, index, type) => {
     const { backgroundColor, borderColor, fill } = dataset;
     const color = borderColor ?? backgroundColor ?? (index < 8 ? `var(--chart-${index + 1})` : 'var(--muted-foreground)');
     const isLine = (dataset.type ?? type) === 'line';
     const surface = backgroundColor ?? (isLine && fill ? `color-mix(in srgb, ${color} 10%, transparent)` : color);
     return {
-      ...(isLine ? LINE : BAR),
       hoverBackgroundColor: surface,
       ...dataset,
       borderColor: color,
@@ -665,19 +817,45 @@
     const { labels, datasets } = JSON.parse(canvas.dataset.chart);
     const options = JSON.parse(canvas.dataset.options);
     const setting = (name) => datasets.find((dataset) => name in dataset)?.[name];
-    const suffix = setting('suffixYAxis');
-    const axis = (name, defaults) => {
-      const own = options.scales?.[name];
-      const ticks = { color: 'var(--muted-foreground)', padding: 8, ...defaults.ticks, ...own?.ticks };
-      return { ...defaults, ...own, ticks };
-    };
+    const isSideways = options.indexAxis === 'y';
+    const [across, up] = isSideways ? ['y', 'x'] : ['x', 'y'];
+    const axisOf = (dataset) => dataset[`${up}AxisID`] ?? up;
+    const unitOf = (name) => datasets.find((dataset) => dataset.suffixYAxis && axisOf(dataset) === name)?.suffixYAxis;
+    const inUnits = (name) => ({
+      ticks: {
+        callback(value, ...rest) {
+          if (this.type === 'category') return this.getLabelForValue(value);
+          const text = Chart.Ticks.formatters.numeric.call(this, value, ...rest);
+          return unitOf(name) ? `${text} ${unitOf(name)}` : text;
+        },
+      },
+    });
     const text = { color: 'var(--foreground)' };
-    const quiet = { color: 'var(--muted-foreground)' };
     const line = { color: 'var(--border)' };
     const rtl = root.dir === 'rtl';
+    const places = { grid: { display: false }, border: line };
+    const values = {
+      grid: line,
+      border: { display: false },
+      ticks: { maxTicksLimit: 6, ...inUnits(up).ticks },
+    };
+    const axis = (name, ...parts) => [...parts, options.scales?.[name]].reduce(merge, { display: true, ticks: { padding: 8 } });
+    const main = {
+      x: axis('x', isSideways ? values : places, {
+        display: setting('displayXAxis'),
+        ticks: { maxTicksLimit: setting('maxTicksXLimit') },
+      }),
+      y: axis('y', isSideways ? places : values, { display: setting('displayYAxis') }),
+    };
+    const hasOwn = (dataset) => axisOf(dataset) !== up;
+    if (datasets.length && datasets.every(hasOwn) && !options.scales?.[up]) delete main[up];
+    const others = datasets
+      .map(axisOf)
+      .filter((name) => name !== up && unitOf(name))
+      .map((name) => [name, merge({ axis: up, ...inUnits(name) }, options.scales?.[name])]);
     return {
       type,
-      plugins: type === 'line' ? [crosshair] : [],
+      plugins: type === 'line' && !isSideways ? [crosshair] : [],
       data: {
         labels,
         datasets: datasets.map((dataset, index) => withLook(dataset, index, type)),
@@ -685,73 +863,103 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
         ...options,
-        plugins: {
-          legend: {
-            display: datasets.length > 1,
-            position: 'bottom',
-            rtl,
-            labels: { ...quiet, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8 },
-          },
-          tooltip: {
-            enabled: canvas.dataset.tooltip !== 'false',
-            rtl,
-            usePointStyle: true,
-            boxPadding: 4,
-            padding: 8,
-            backgroundColor: 'var(--card)',
-            borderColor: line.color,
-            borderWidth: 1,
-            titleColor: text.color,
-            bodyColor: text.color,
-          },
-          ...options.plugins,
-        },
-        scales: {
-          ...options.scales,
-          x: axis('x', {
-            display: setting('displayXAxis') ?? true,
-            grid: { display: false },
-            border: line,
-            ticks: { maxTicksLimit: setting('maxTicksXLimit') },
-          }),
-          y: axis('y', {
-            display: setting('displayYAxis') ?? true,
-            grid: line,
-            border: { display: false },
-            ticks: {
-              display: true,
-              maxTicksLimit: 6,
-              callback(value, ...rest) {
-                const text = Chart.Ticks.formatters.numeric.call(this, value, ...rest);
-                return suffix ? `${text} ${suffix}` : text;
-              },
+        interaction: merge({ mode: 'place', axis: across, intersect: false }, options.interaction),
+        datasets: merge({ bar: { maxBarThickness: 24 } }, options.datasets),
+        elements: merge(ELEMENTS, options.elements),
+        plugins: merge(
+          {
+            legend: {
+              display: datasets.length > 1,
+              position: 'bottom',
+              rtl,
+              labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8 },
             },
-          }),
-        },
+            tooltip: {
+              enabled: canvas.dataset.tooltip !== 'false',
+              rtl,
+              usePointStyle: true,
+              boxPadding: 4,
+              padding: 8,
+              backgroundColor: matchMedia('(forced-colors: active)').matches ? 'Canvas' : 'var(--card)',
+              borderColor: line.color,
+              borderWidth: 1,
+              titleColor: text.color,
+              bodyColor: text.color,
+              footerColor: text.color,
+            },
+          },
+          options.plugins,
+        ),
+        // A series without the name of an axis belongs to the first one.
+        scales: { ...main, ...options.scales, ...main, ...Object.fromEntries(others) },
       },
     };
   };
   const drawChart = (canvas) => {
     const probe = canvas.parentElement.appendChild(document.createElement('span'));
     probe.style.transition = 'none'; // Otherwise the colour is still the one before.
-    const chart = new Chart(canvas, inColours(configOf(canvas), probe));
+    Object.assign(Chart.defaults, inColours({ color: 'var(--muted-foreground)', borderColor: 'var(--border)' }, probe));
+    const { data, options, ...config } = configOf(canvas);
+    config.options = inColours(options, probe);
+    // In a contrast theme every text has the same colour. The series keep theirs.
+    probe.style.forcedColorAdjust = 'none';
+    config.data = inColours(data, probe);
     probe.remove();
+    canvas.chart = new Chart(canvas, config);
     canvas.dataset.drawn = 'true';
-    return Object.assign(canvas, { chart }).chart;
   };
   const drawCharts = async () => {
     const charts = $$('canvas[data-chart]');
     if (!charts.length) return;
-    await load(charts[0].dataset.script);
+    if (!(await load(charts[0].dataset.script))) return;
     Object.assign(Chart.defaults, { animation: false, locale: root.lang });
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-    let drawn = charts.map(drawChart);
-    document.addEventListener('oat-admin:themechange', () => {
-      for (const chart of drawn) chart.destroy();
-      drawn = charts.map(drawChart);
+    Chart.Interaction.modes.place = findPlace;
+    const draw = () => {
+      for (const canvas of charts) {
+        try {
+          Chart.getChart(canvas)?.destroy();
+          drawChart(canvas);
+        } catch (error) {
+          console.error(error); // The options of a project. The other charts do not depend on them.
+        }
+      }
+    };
+    draw();
+    document.addEventListener('oat-admin:themechange', draw);
+  };
+
+  // The buttons of a form cover a field below them. Safari leaves it there if it is in the window at all.
+  const keepFocusInSight = () => {
+    const footer = $('.form-footer');
+    const measure = () => {
+      const height = getComputedStyle(footer).position === 'sticky' ? footer.offsetHeight : 0;
+      root.style.setProperty('--form-footer', `${height}px`);
+    };
+    if (footer) new ResizeObserver(measure).observe(footer);
+    document.addEventListener('keyup', ({ key }) => {
+      const active = document.activeElement;
+      if (key === 'Tab' && active.closest('#content form')) active.scrollIntoView({ block: 'nearest' });
     });
+  };
+
+  // Django's script opens calendars and clocks beside their field, even if the window ends there.
+  const keepCalendarsInSight = () => {
+    const gap = 8;
+    const opened = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        target.style.translate = '';
+        scrollTo({ left: 0 }); // The browser has moved the page to the day with the focus.
+        const { left, right } = target.getBoundingClientRect();
+        const move = Math.max(Math.min(root.clientWidth - gap - right, 0), gap - left);
+        if (right > left && move) target.style.translate = `${move}px`;
+      }
+    });
+    new MutationObserver((changes) => {
+      const added = changes.flatMap(({ addedNodes }) => [...addedNodes]);
+      for (const node of added) if (node.matches?.('.calendarbox, .clockbox')) opened.observe(node);
+    }).observe(document.body, { childList: true });
   };
 
   // Sizes from Python. A `style` attribute would need a weaker policy.
@@ -762,6 +970,8 @@
   };
 
   setUpThemeChoice();
+  setUpMenus();
+  keepKeysOfBrowser();
   setUpSidebar();
   setUpDialogs();
   setUpCommandSearch();
@@ -777,10 +987,14 @@
   setUpStackedInlines();
   $$('[data-ordering-field]').forEach(setUpRowOrder);
   keepAccessible();
+  keepFocusInSight();
+  keepCalendarsInSight();
   document.addEventListener('DOMContentLoaded', () => {
     setSizes();
-    drawCharts();
-    // Transitions start with the first change by the user, not while the page is set up.
-    requestAnimationFrame(() => requestAnimationFrame(() => root.toggleAttribute('data-ready', true)));
+    styled.then(() => {
+      drawCharts();
+      // Transitions start with the first change by the user, not while the page is set up.
+      requestAnimationFrame(() => requestAnimationFrame(() => root.toggleAttribute('data-ready', true)));
+    });
   });
 })();

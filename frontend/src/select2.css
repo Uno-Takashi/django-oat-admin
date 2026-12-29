@@ -14,7 +14,8 @@
     border-radius: var(--radius-medium);
     outline: none;
   }
-  .select2-selection--single {
+  /* Two classes, because Select2 has stronger rules for text from right to left. */
+  .select2-selection.select2-selection--single {
     block-size: 2.375rem;
 
     .select2-selection__rendered {
@@ -36,6 +37,9 @@
       color: var(--muted-foreground);
     }
   }
+  .select2-selection--multiple .select2-search__field {
+    min-block-size: 0;
+  }
   .select2-selection--multiple .select2-selection__choice {
     font-size: var(--text-8);
     color: var(--secondary-foreground);
@@ -47,6 +51,14 @@
   &.select2-container--open .select2-selection {
     border-color: var(--ring);
     box-shadow: 0 0 0 3px rgb(from var(--ring) r g b / 0.25);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -1px;
+    }
+  }
+  [aria-invalid="true"] + & .select2-selection.select2-selection {
+    border-color: var(--danger);
   }
   .select2-dropdown {
     margin: 0;
@@ -80,6 +92,8 @@
     margin: 0;
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-small);
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .select2-results__option[aria-selected="true"] {
     font-weight: var(--font-medium);

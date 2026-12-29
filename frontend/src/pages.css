@@ -1,6 +1,8 @@
 /* Deletion, history and account pages. */
 
 .delete-confirmation .card {
+  overflow-wrap: anywhere;
+
   > section + section {
     margin-block-start: var(--space-5);
   }

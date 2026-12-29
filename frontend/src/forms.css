@@ -109,6 +109,10 @@ ot-tabs {
 .form-tabs > [role="tablist"] {
   margin-block-end: var(--space-6);
 }
+/* An address that opens a tab shows the tabs, too. */
+:is(.form-tabs, .fieldset-tabs) > [role="tabpanel"] {
+  scroll-margin-block-start: 4.5rem;
+}
 /* The name of a tab is the heading of its fieldset. */
 .fieldset-tabs {
   > [role="tablist"] {
@@ -178,6 +182,14 @@ ot-tabs {
   overflow-wrap: anywhere;
   white-space: pre-line;
 
+  pre {
+    white-space: pre-wrap;
+  }
+  /* A column gets room for its longest word, so that no number breaks, but not for a long address. */
+  td & {
+    max-inline-size: 20rem;
+    overflow-wrap: break-word;
+  }
   > p {
     white-space: normal;
   }
@@ -199,6 +211,10 @@ select[multiple] {
   > option {
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-small);
+
+    &:checked {
+      background-color: var(--accent);
+    }
   }
 }
 
@@ -227,8 +243,11 @@ form[data-compressed] {
       grid-template-columns: minmax(0, 14rem) minmax(0, 42rem);
       column-gap: var(--space-6);
 
-      > :is(label, .field-label) {
+      > :is(label, legend, .field-label) {
         padding-block-start: var(--space-3);
+      }
+      > legend {
+        float: inline-start; /* Otherwise it is no part of the grid. */
       }
       > :not(label, legend, .field-label) {
         grid-column: 2;
@@ -263,7 +282,7 @@ form[data-compressed] {
   background-color: var(--background);
   border-block-start: 1px solid var(--border);
 
-  @media (width > 768px) {
+  @media screen and (width > 768px) {
     position: sticky;
     inset-block-end: 0;
     margin: 0 calc(var(--space-6) * -1) calc(var(--space-6) * -1);
@@ -280,9 +299,6 @@ form[data-compressed] {
 }
 
 /* Inlines */
-.inline-group {
-  scroll-margin-block-start: 5rem;
-}
 .inline-paginator {
   margin-block-start: var(--space-4);
   padding-block-start: var(--space-4);
@@ -309,6 +325,7 @@ form[data-compressed] {
       margin: 0;
       font-size: var(--text-7);
       font-weight: var(--font-normal);
+      overflow-wrap: anywhere;
 
       .inline_label {
         color: var(--muted-foreground);
@@ -417,8 +434,8 @@ form[data-compressed] {
     :is(th, td):last-child {
       padding-inline-end: var(--space-6);
     }
-    /* Without saved objects the first column is empty. */
-    &:not(:has(tr.has_original)) .original {
+    /* Without handles, titles and links the first column is empty. */
+    &:not(:has(.original > .drag-handle, .original > p > :not(.sr-only))) .original {
       inline-size: 1px;
       padding: 0;
 
@@ -431,6 +448,18 @@ form[data-compressed] {
 
       :is(input, select, textarea) {
         margin-block-start: 0;
+      }
+      /* The table scrolls sideways instead of squeezing a field with buttons beside it, or the two lists. */
+      &:has(> .related-widget-wrapper > a) {
+        min-inline-size: 16rem;
+      }
+      &:has(.selector) {
+        min-inline-size: 15rem;
+      }
+      &:has(.selector:not(.stacked)) {
+        @media (width > 768px) {
+          min-inline-size: 36rem;
+        }
       }
       &:has(> [type="checkbox"]) {
         min-inline-size: 0;
