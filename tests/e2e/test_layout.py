@@ -76,12 +76,13 @@ def test_every_button_of_the_header_can_be_reached(goto, configure, width, title
 
 
 def test_the_environment_beside_a_picture_on_a_phone(goto, configure):
+    """A long text takes all the room, so its width does not depend on the font."""
     sites = [{"title": "Shop", "link": "/admin/"}]
-    configure(ENVIRONMENT="Development", SHOW_LANGUAGES=True, SITE_SYMBOL="book-open", SITE_DROPDOWN=sites)
+    configure(ENVIRONMENT=LONG, SHOW_LANGUAGES=True, SITE_SYMBOL="book-open", SITE_DROPDOWN=sites)
     page = goto()
     page.set_viewport_size({"width": 390, "height": 700})
     page.reload()
-    assert page.locator("#environment").evaluate("e => e.scrollWidth <= e.clientWidth")
+    assert page.locator("#environment").bounding_box()["width"] >= 95
     assert width_of_page(page) == 390
 
 
