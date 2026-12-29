@@ -11,6 +11,10 @@ svg:is([width="24"][height="24"]) {
   block-size: 1rem;
   flex-shrink: 0;
 }
+/* Oat's bold text is hardly bolder. An editor shows what a reader will see. */
+:where([contenteditable] :is(b, strong)) {
+  font-weight: bolder;
+}
 .sr-only,
 .visually-hidden {
   position: absolute;
@@ -52,6 +56,17 @@ svg:is([width="24"][height="24"]) {
 
   &:hover:not(:disabled) {
     background-color: transparent;
+  }
+}
+@media (width <= 30rem) {
+  /* The name of a model may be longer than a phone is wide. */
+  :is(.object-tools, .submit-row, dialog footer) :is(button, .button, input[type="submit"]),
+  .button.addlink {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  dialog footer {
+    flex-wrap: wrap;
   }
 }
 :is(button, a.button).icon {
@@ -99,7 +114,7 @@ a.button:is(.outline, .ghost):hover {
   }
   > strong {
     flex: 1;
-    min-inline-size: 0;
+    min-inline-size: 1px; /* With 0 it would share its line with the section. */
     font-weight: var(--font-medium);
     overflow-wrap: anywhere;
   }

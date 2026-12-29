@@ -179,7 +179,8 @@
       inline-size: 7rem;
     }
   }
-  :is(th, td) > a {
+  /* Links have the colour of the text: on a row that is selected, the colour of links would be too light. */
+  :is(th, td) > a:not(.button, .deletelink, .closelink, .cancel-link) {
     color: var(--foreground);
     text-underline-offset: 4px;
 
@@ -307,7 +308,6 @@
 
 /* Filters, in a sheet or beside the list */
 .filter-panel {
-  scroll-margin-block-start: 5rem;
   padding: var(--space-4);
   font-size: var(--text-7);
   color: var(--card-foreground);
@@ -323,7 +323,7 @@
 }
 #changelist-filter {
   display: block;
-  scroll-margin-block-start: 8rem;
+  scroll-margin-block-start: 3rem;
 }
 #changelist-filter-extra-actions {
   display: flex;
@@ -374,7 +374,8 @@ dialog.sheet {
     inset-inline-end: var(--space-2);
   }
 }
-.filter {
+/* Templates of other packages and projects have only the attribute, as Django's own. */
+:is(.filter, [data-filter-title]) {
   border: 0;
   border-radius: 0;
   overflow: visible;
@@ -482,21 +483,30 @@ dialog.sheet {
   margin-block-start: var(--space-4);
 }
 
-/* The actions of a row stay in sight while a wide table scrolls. */
+.table:has(.row-actions) {
+  scroll-padding-inline-end: 6rem;
+}
+:is(#result_list, .tabular) tbody > tr {
+  --row: transparent;
+  background-color: var(--row);
+
+  &:hover {
+    --row: color-mix(in srgb, var(--muted) 50%, transparent);
+  }
+  &:is(.selected, .dragging) {
+    --row: var(--muted);
+  }
+}
+/* The actions of a row stay in sight while a wide table scrolls. A cell covers what lies below it, so it repeats the
+   paper and the colour of the row. */
 .row-actions {
   position: sticky;
   inset-inline-end: 0;
   inline-size: 1px;
-  background-color: var(--card);
   text-align: end !important;
   white-space: nowrap;
+  background: linear-gradient(var(--row, transparent), var(--row, transparent)), var(--card);
 
-  tr:hover > & {
-    background: color-mix(in srgb, var(--muted) 50%, var(--card));
-  }
-  tr.selected > & {
-    background-color: var(--muted);
-  }
   > div {
     display: inline-flex;
     align-items: center;

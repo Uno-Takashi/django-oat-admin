@@ -33,8 +33,8 @@
   --button-hover-bg: color-mix(in srgb, var(--primary) 80%, transparent);
   --default-button-bg: var(--primary);
   --default-button-hover-bg: color-mix(in srgb, var(--primary) 80%, transparent);
-  --close-button-bg: var(--secondary);
-  --close-button-hover-bg: var(--accent);
+  --close-button-bg: var(--muted-foreground);
+  --close-button-hover-bg: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
   --delete-button-bg: var(--danger);
   --delete-button-hover-bg: color-mix(in srgb, var(--danger) 80%, transparent);
   --object-tools-fg: var(--foreground);
@@ -126,6 +126,35 @@ a.button:not(:is(.outline, .ghost, .link, [data-variant])):hover {
 .deletelink:not(.button) {
   color: var(--danger);
   border-color: var(--danger);
+}
+/* Other packages load Django's `forms.css` again, which gives them another height. */
+.submit-row > :is(input, .closelink, .deletelink, .cancel-link) {
+  display: inline-flex !important;
+  block-size: auto !important;
+  box-sizing: border-box !important;
+  padding: var(--space-2) var(--space-4) !important;
+  line-height: 1.5 !important;
+  text-transform: none !important;
+}
+/* django-parler has no text for it. */
+.parler-language-tabs .deletelink {
+  background: url("../img/delete.svg") center / 1rem no-repeat;
+}
+
+/* django-admin-rangefilter: the shortcuts stand below the fields, and each label above its field. */
+.admindatefilter {
+  .datetimeshortcuts {
+    position: static !important;
+    padding: 0 !important;
+  }
+  .datetime > span > label {
+    padding-block: 0 !important;
+  }
+}
+
+/* Rows of stacked inlines from templates without our own elements */
+.inline-related:not(:has(> .inline-fields)) > h3 {
+  margin-block-end: var(--space-4);
 }
 
 /* Forms on pages without own templates: password reset, other apps */

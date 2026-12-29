@@ -61,6 +61,39 @@ def test_dialog_can_be_closed(row, order):
     assert status(order) == "new"
 
 
+def test_a_dialog_closed_during_the_check_does_nothing(row, order):
+    page, held = row.page, []
+    page.route(
+        "**/cancel/",
+        lambda route: (
+            held.append(route)
+            if route.request.headers.get("x-oat-dialog") == "validate"
+            else route.continue_()
+        ),
+    )
+    row.get_by_role("button", name="Actions").click()
+    row.get_by_role("menuitem", name="Cancel").click()
+    dialog = page.get_by_role("dialog", name="Cancel the order?")
+    dialog.locator("form button[type=submit], footer button[type=submit]").last.click()
+    expect(page.locator("#action-dialog")).to_have_attribute("aria-busy", "true")
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    with page.expect_response("**/cancel/"):
+        held[0].continue_()
+    page.wait_for_timeout(300)
+    assert status(order) == "new"
+
+
+def test_the_menu_closes_when_the_focus_leaves_it(row):
+    button = row.get_by_role("button", name="Actions")
+    button.click()
+    expect(row.get_by_role("menuitem").first).to_be_focused()
+    row.page.keyboard.press("End")
+    row.page.keyboard.press("Tab")
+    expect(button).to_have_attribute("aria-expanded", "false")
+    expect(row.get_by_role("menu")).to_be_hidden()
+
+
 def test_only_a_click_beside_the_dialog_closes_it(row, order):
     page = row.page
     row.get_by_role("button", name="Actions").click()
@@ -122,3 +155,21 @@ def test_button_beside_save(goto, order):
     page.get_by_role("button", name="Save and mark as paid").click()
     expect(page.get_by_text("is saved and paid")).to_be_visible()
     assert (status(order), order.note) == ("paid", "Gift")
+
+
+def test_a_menu_where_a_press_does_not_focus_buttons(goto, order):
+    """In Safari a press on a link or a button gives the focus to an element around it."""
+    page = goto("shop/order/")
+    page.evaluate("""() => addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        event.target.closest('[tabindex]')?.focus();
+    })""")
+    menu, trigger = page.locator("#row-0-menu"), page.locator("[popovertarget='row-0-menu']")
+    trigger.click()
+    expect(menu).to_have_css("opacity", "1")
+    trigger.click()
+    expect(menu).to_be_hidden()
+    trigger.click()
+    expect(menu).to_have_css("opacity", "1")
+    menu.get_by_role("menuitem").last.click()
+    expect(page.get_by_role("dialog")).to_be_visible()

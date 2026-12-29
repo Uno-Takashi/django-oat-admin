@@ -70,6 +70,11 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+.container {
+  inline-size: 100%;
+  max-inline-size: 1200px;
+  margin-inline: auto;
+}
 .component-title {
   font-size: var(--text-3);
   font-weight: var(--font-semibold);
@@ -212,7 +217,7 @@
   &[data-size="md"] {
     block-size: 1.5rem;
   }
-  &[data-size="sm"] {
+  &:is([data-size="sm"], [data-size="small"]) {
     block-size: 1rem;
   }
   > li {
