@@ -1,8 +1,8 @@
-{% load oat_admin %}
+{% load l10n oat_admin %}
 {% if dropdown.items or dropdown.content %}
 <ot-dropdown class="display-dropdown">
   <button type="button" form="" class="ghost small" popovertarget="{{ id }}" aria-expanded="false">{{ dropdown.title }}{% icon "chevrons-up-down" %}</button>
-  <div popover id="{{ id }}"{% if dropdown.max_height %} data-max-height="{{ dropdown.max_height }}"{% endif %}{% if dropdown.width %} data-width="{{ dropdown.width }}"{% endif %}>
+  <div popover id="{{ id }}"{% if dropdown.max_height %} data-max-height="{{ dropdown.max_height|unlocalize }}"{% endif %}{% if dropdown.width %} data-width="{{ dropdown.width|unlocalize }}"{% endif %}>
     {% if dropdown.content %}{{ dropdown.content }}{% else %}
     <ul class="unstyled{% if dropdown.striped %} striped{% endif %}">
       {% for item in dropdown.items %}<li>{% if item.link %}<a href="{{ item.link }}">{{ item.title }}</a>{% else %}<span>{{ item.title }}</span>{% endif %}</li>{% endfor %}
