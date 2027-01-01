@@ -546,7 +546,7 @@ html:not([data-ready]) :is([data-sidebar-layout], [data-sidebar]) {
   }
 }
 .narrow-only {
-  @media (width >= 80rem) {
+  @media (width >= 80rem), (scripting: none) {
     display: none !important;
   }
 }
