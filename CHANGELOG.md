@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), the versions
 [Semantic Versioning](https://semver.org/). Only a major version changes what the
 [public interface](https://github.com/Uno-Takashi/django-oat-admin/blob/main/specs/001-oat-admin-theme/contracts/public-api.md) promises.
 
+## Unreleased
+
+- The icons are those of Lucide 1.98. 16 are new, such as `users-plus`, `folder-off` and `trash-rotate-ccw`, and none has
+  gone. Lucide has drawn `users`, `users-round`, `subscript` and `superscript` anew
+
 ## 1.1.0 (2027-01-01)
 
 - In windows narrower than 1280 pixels, filters that stand beside a list (`list_filter_sheet = False`, and admin classes
